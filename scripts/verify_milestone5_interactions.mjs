@@ -370,7 +370,8 @@ async function runMilestone5Verification() {
     // Milestone 1: Universal collision system
     const collisionIntact = await page.evaluate(() => {
       const engine = window.__CTC_ENGINE__
-      return engine.collisionSystem.isPositionBlocked(0, 0.35, -5.6, 0.35, 1.8) // Lighthouse solid tower
+      // Refit lighthouse solid tower collider (BUG-03/04) centered at z = -22.35
+      return engine.collisionSystem.isPositionBlocked(0, 0.35, -22.35, 0.35, 1.8)
     })
     console.log(`   Milestone 1 exterior building collision: isBlocked=${collisionIntact}`)
     if (!collisionIntact) throw new Error('M1 Collision system regressed!')
@@ -406,7 +407,7 @@ async function runMilestone5Verification() {
     // Milestone 4: Building Entrance & Furnished Interior
     await page.evaluate(() => {
       const engine = window.__CTC_ENGINE__
-      engine.playerController.teleport(38.0, 0.35, -30.0) // near Villa entrance
+      engine.playerController.teleport(25.0, 0.5, -28.0) // in front of Villa entrance (25.0, 0.5, -27.2)
     })
     await page.waitForTimeout(600)
     await pressKeyF(page)

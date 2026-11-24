@@ -18,6 +18,7 @@ export class InputManager {
 
   private isLocked = false
   private onLockStateChange?: (locked: boolean) => void
+  private isInteractKeyDown = false
 
   private boundOnKeyDown: (e: KeyboardEvent) => void
   private boundOnKeyUp: (e: KeyboardEvent) => void
@@ -75,6 +76,7 @@ export class InputManager {
     this.state.sprint = false
     this.state.interact = false
     this.state.handbrake = false
+    this.isInteractKeyDown = false
     this.state.movementX = 0
     this.state.movementY = 0
     this.state.scrollDelta = 0
@@ -157,7 +159,10 @@ export class InputManager {
         e.preventDefault()
         break
       case 'KeyF':
-        this.state.interact = true
+        if (!e.repeat && !this.isInteractKeyDown) {
+          this.state.interact = true
+          this.isInteractKeyDown = true
+        }
         break
       case 'ShiftLeft':
       case 'ShiftRight':
@@ -190,6 +195,7 @@ export class InputManager {
         break
       case 'KeyF':
         this.state.interact = false
+        this.isInteractKeyDown = false
         break
       case 'ShiftLeft':
       case 'ShiftRight':
