@@ -89,6 +89,8 @@ export class DrivableVehicle {
             }
           }
         })
+        this.model.rotation.y = this.config.modelYaw
+        this.model.position.copy(this.config.modelOffset)
         this.bodyGroup.add(this.model)
         this.isLoaded = true
       }

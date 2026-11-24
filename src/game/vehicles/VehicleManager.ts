@@ -106,6 +106,7 @@ export class VehicleManager {
 
     this.activeVehicle = vehicle
     this.interactCooldownTimer = 0.45 // Prevent accidental exit on key release
+    player.beginRiding(vehicle.bodyGroup, vehicle.config.riderPose, vehicle.config.type === 'delivery_bicycle')
 
     // Register active exit interactable prompt
     this.interactionManager.register({
@@ -138,6 +139,7 @@ export class VehicleManager {
     this.interactionManager.unregister('vehicle_exit_action')
 
     // Reset player position and orientation
+    player.endRiding()
     player.setPosition(safePos.x, safePos.y, safePos.z)
     player.modelRoot.rotation.y = vehicle.heading
 
@@ -168,7 +170,8 @@ export class VehicleManager {
       // 2. Lock driver player position to seat
       const seatPos = this.activeVehicle.getDriverSeatWorldPosition()
       player.mesh.position.copy(seatPos)
-      player.modelRoot.rotation.y = this.activeVehicle.heading
+      // The character rig faces +Z while vehicles drive toward -Z, so the rider yaw is heading + PI.
+      player.modelRoot.rotation.y = this.activeVehicle.heading + Math.PI
 
       // 3. Dynamic Vehicle Driving Camera Follow
       camera.distance = this.activeVehicle.config.cameraDistance

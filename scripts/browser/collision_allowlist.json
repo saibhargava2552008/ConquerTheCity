@@ -1,0 +1,6 @@
+{
+  "_comment": "Colliders that are INTENTIONALLY invisible or larger than their visible mesh. Every entry needs a reason. Anything not listed here that blocks a walkable point with no visible geometry fails scripts/browser/collision_audit.mjs.",
+  "allow": [
+    { "pattern": "^Perimeter_(North|South)_Ridge$", "reason": "World boundary at the map edge; keeps the player inside the playable area." }
+  ]
+}

@@ -1,3 +1,7 @@
+import { clampDelta } from './FrameTime'
+
+/** Minimum distance (m) between any parked vehicle and an interior entrance. */
+export const DOOR_EXCLUSION_RADIUS = 5.0
 import * as THREE from 'three'
 import { CollisionSystem } from '../physics/CollisionSystem'
 import { MaterialFactory } from '../world/MaterialFactory'
@@ -150,6 +154,7 @@ export class Engine {
       this.materials
     )
     this.scene.add(this.interiorManager.group)
+    this.validateVehicleParking()
 
     this.interiorManager.events.on('dialogue', msg => {
       this.events.emit('dialogue', msg)
@@ -183,6 +188,22 @@ export class Engine {
 
     // 15. Start Loop
     this.start()
+  }
+
+  /**
+   * No-parking rule: a drivable vehicle must never be parked within DOOR_EXCLUSION_RADIUS of an
+   * interior entrance (door prompt radius 2.2 + vehicle prompt radius 2.8), otherwise the vehicle
+   * prompt overlaps / steals the door prompt and its collider can block the doorway.
+   */
+  private validateVehicleParking(): void {
+    for (const cfg of this.interiorManager.getAllConfigs()) {
+      for (const v of this.vehicleManager.getAllVehicles()) {
+        const d = Math.hypot(v.position.x - cfg.exteriorDoorPos.x, v.position.z - cfg.exteriorDoorPos.z)
+        if (d < DOOR_EXCLUSION_RADIUS) {
+          console.error(`[parking] ${v.id} is ${d.toFixed(1)}m from the entrance of ${cfg.id} (min ${DOOR_EXCLUSION_RADIUS}m)`)
+        }
+      }
+    }
   }
 
   private spawnVehicles(): void {
@@ -234,7 +255,7 @@ export class Engine {
     this.vehicleManager.spawnVehicle(
       'scooter_market_pharmacy',
       'scooter',
-      new THREE.Vector3(27.5, 0, 38.5),
+      new THREE.Vector3(27.5, 0, 42.5),
       Math.PI * 0.25
     )
 
@@ -248,7 +269,7 @@ export class Engine {
     this.vehicleManager.spawnVehicle(
       'bicycle_market_kirana',
       'delivery_bicycle',
-      new THREE.Vector3(27.2, 0, 35.0),
+      new THREE.Vector3(33.2, 0, 35.0),
       Math.PI * 0.15
     )
     this.vehicleManager.spawnVehicle(
@@ -284,17 +305,20 @@ export class Engine {
   public start(): void {
     if (this.isRunning) return
     this.isRunning = true
-    this.lastTime = performance.now()
+    // lastTime is seeded from the first RAF callback timestamp (same clock as `now`),
+    // never from performance.now(), which can be later than the first RAF timestamp.
+    this.lastTime = -1
     this.lastFpsTime = performance.now()
 
     const tick = (now: number) => {
       if (!this.isRunning) return
       this.animationId = requestAnimationFrame(tick)
 
+      if (this.lastTime < 0) { this.lastTime = now; this.lastFpsTime = now }
       const rawDt = (now - this.lastTime) / 1000
       this.lastTime = now
-      // Clamp delta time to maximum 0.05s to prevent physics explosions
-      const dt = Math.min(rawDt, 0.05)
+      // Clamp to [0, 0.05]s: no negative steps, no physics explosions
+      const dt = clampDelta(rawDt)
 
       // Calculate FPS and frame time
       this.frameCount++

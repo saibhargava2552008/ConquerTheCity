@@ -3,6 +3,8 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { Entity } from './Entity'
 import type { MovementState } from '../core/Types'
 import { damp, clamp } from '../physics/MathUtils'
+import { RiderPoseSolver } from './RiderPoseSolver'
+import type { RiderPose } from '../vehicles/VehicleTypes'
 
 export type CharacterId = 'aarav' | 'ananya'
 
@@ -68,6 +70,9 @@ export class Player extends Entity {
 
   // Animation states & timers
   private animPhase = 0
+  private riding: { frame: THREE.Object3D; pose: RiderPose; pedals: boolean } | null = null
+  private riderSolver: RiderPoseSolver | null = null
+  private pedalPhase = 0
   private currentTilt = 0
   private wasGrounded = true
   private landingTimer = 0
@@ -390,6 +395,7 @@ export class Player extends Entity {
           this.currentAction.timeScale = 1.0
         }
         this.mixer.update(dt)
+        this.applyRidingPose(dt, speed)
         return
       }
 
@@ -527,6 +533,29 @@ export class Player extends Entity {
       this.leftLegPivot.rotation.x = damp(this.leftLegPivot.rotation.x, targetLegPose, 6, dt)
       this.rightLegPivot.rotation.x = damp(this.rightLegPivot.rotation.x, -0.1, 6, dt)
     }
+  }
+
+  /** Start the vehicle-specific seated pose (see RiderPoseSolver). Called by VehicleManager on enter. */
+  public beginRiding(frame: THREE.Object3D, pose: RiderPose, pedals = false): void {
+    this.riding = { frame, pose, pedals }
+    this.pedalPhase = 0
+  }
+
+  /** Leave the seated pose; the animation mixer restores bone rotations on the next frame. */
+  public endRiding(): void {
+    this.riding = null
+    this.riderSolver?.reset()
+  }
+
+  public isRiding(): boolean {
+    return this.riding !== null
+  }
+
+  private applyRidingPose(dt: number, speed: number): void {
+    if (!this.riding || !this.characterModel) return
+    if (!this.riderSolver) this.riderSolver = new RiderPoseSolver(this.characterModel)
+    if (this.riding.pedals) this.pedalPhase += (speed / 0.9) * dt * Math.PI * 2 * 0.5
+    this.riderSolver.solve(this.riding.frame, this.riding.pose, this.pedalPhase, this.modelRoot)
   }
 
   /**

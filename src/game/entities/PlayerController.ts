@@ -1,3 +1,4 @@
+import { clampDelta } from '../core/FrameTime'
 import * as THREE from 'three'
 import { Player } from './Player'
 import { CollisionSystem } from '../physics/CollisionSystem'
@@ -61,7 +62,7 @@ export class PlayerController {
     dt: number
   ): PlayerStats {
     // Clamp delta time to avoid physics tunneling on tab switches
-    const delta = Math.min(dt, 0.05)
+    const delta = clampDelta(dt)
 
     // 1. Process Stamina & Sprint state
     let wantsSprint = input.sprint && (input.forward || input.backward || input.left || input.right)

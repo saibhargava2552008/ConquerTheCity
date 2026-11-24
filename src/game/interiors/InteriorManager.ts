@@ -51,8 +51,8 @@ export class InteriorManager {
       displayName: 'Heritage Villa Gulmohar',
       district: 'Residential District',
       description: 'Historic Indo-Portuguese coastal residence with carved teak furniture.',
-      exteriorDoorPos: new THREE.Vector3(38.0, 0.35, -31.5),
-      exteriorExitPos: new THREE.Vector3(38.0, 0.35, -29.8),
+      exteriorDoorPos: new THREE.Vector3(25.0, 0.5, -27.2),
+      exteriorExitPos: new THREE.Vector3(25.0, 0.5, -28.4),
       interiorOrigin: new THREE.Vector3(300.0, 0.0, -35.0),
       interiorSpawnPos: new THREE.Vector3(300.0, 0.05, -32.5),
       interiorExitDoorPos: new THREE.Vector3(300.0, 0.05, -31.2),
@@ -248,6 +248,9 @@ export class InteriorManager {
       this.interactionManager.register({
         id: enterPromptId,
         type: 'door_open',
+        category: 'world',
+        // Entrances outrank vehicle prompts (default 20) when the player is inside the door radius.
+        priority: 30,
         position: config.exteriorDoorPos,
         interactionRadius: 2.2,
         promptText: `Enter ${config.displayName}`,

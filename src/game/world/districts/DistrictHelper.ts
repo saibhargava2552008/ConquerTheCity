@@ -7,6 +7,35 @@ import { AssetLoader } from '../AssetLoader'
 /**
  * Reusable helper utilities for procedural Indian coastal architecture and props
  */
+export interface ModelSolid {
+  id: string
+  min: readonly [number, number, number]
+  max: readonly [number, number, number]
+}
+
+/** building_heritage_villa.glb — local meters at scale 1. Base (plinth bottom) is at y=0.34. */
+export const HERITAGE_VILLA_Y_SHIFT = -0.34
+export const HERITAGE_VILLA_SOLIDS: ReadonlyArray<ModelSolid> = [
+  { id: 'Body', min: [-7, 0.34, -15.46], max: [7, 7.64, -3.46] },
+  { id: 'Plinth', min: [-7.4, 0.34, -15.86], max: [7.4, 0.84, 0.14] },
+  { id: 'Steps', min: [-3, 0.34, -0.26], max: [3, 0.59, 0.94] },
+  { id: 'Col_0', min: [-6.25, 0.84, -0.81], max: [-5.75, 4.54, -0.31] },
+  { id: 'Col_1', min: [-2.25, 0.84, -0.81], max: [-1.75, 4.54, -0.31] },
+  { id: 'Col_2', min: [1.75, 0.84, -0.81], max: [2.25, 4.54, -0.31] },
+  { id: 'Col_3', min: [5.75, 0.84, -0.81], max: [6.25, 4.54, -0.31] },
+  { id: 'Rail_L', min: [-5.75, 0.84, -0.64], max: [-2.25, 1.79, -0.49] },
+  { id: 'Rail_R', min: [2.25, 0.84, -0.64], max: [5.75, 1.79, -0.49] },
+]
+
+/** building_coastal_arcade.glb — local meters at scale 1. Base (plinth bottom) is at y=-2.7. */
+export const COASTAL_ARCADE_Y_SHIFT = 2.7
+export const COASTAL_ARCADE_SOLIDS: ReadonlyArray<ModelSolid> = [
+  { id: 'Body', min: [-6, -2.7, -14.45], max: [6, 6.1, -4.45] },
+  { id: 'Plinth', min: [-6.4, -2.7, -14.85], max: [6.4, -2.25, -4.05] },
+  { id: 'Step_1', min: [-4, -2.7, -4.45], max: [4, -2.5, -3.25] },
+  { id: 'Step_2', min: [-3.5, -2.7, -4.45], max: [3.5, -2.3, -3.85] },
+]
+
 export class DistrictHelper {
   public static registerBoxCollider(
     collisionSystem: CollisionSystem,
@@ -266,22 +295,6 @@ export class DistrictHelper {
     body.receiveShadow = true
     proceduralGroup.add(body)
 
-    // Register solid collider for main house body ONLY (does not block veranda)
-    const isEW = facing === 'E' || facing === 'W'
-    const colBodyW = isEW ? depth : width
-    const colBodyD = isEW ? width : depth
-
-    this.registerBoxCollider(
-      collisionSystem,
-      x,
-      (wallHeight + 2.4) / 2,
-      z,
-      colBodyW,
-      wallHeight + 2.4,
-      colBodyD,
-      `${name}_Body`
-    )
-
     // 2. Pitched Mangalore Terracotta Roof
     const roofH = 2.4
     const roofMesh = new THREE.Mesh(materials.coneGeometry, roofMat)
@@ -304,37 +317,6 @@ export class DistrictHelper {
       plinth.receiveShadow = true
       proceduralGroup.add(plinth)
 
-      // Calculate world coordinates for veranda collider based on facing direction
-      let verColX = x
-      let verColZ = z
-      let verColW = width
-      let verColD = verandaDepth
-
-      if (facing === 'N') {
-        verColZ = z + verandaZ
-      } else if (facing === 'S') {
-        verColZ = z - verandaZ
-      } else if (facing === 'E') {
-        verColX = x + verandaZ
-        verColW = verandaDepth
-        verColD = width
-      } else if (facing === 'W') {
-        verColX = x - verandaZ
-        verColW = verandaDepth
-        verColD = width
-      }
-
-      this.registerBoxCollider(
-        collisionSystem,
-        verColX,
-        0.175,
-        verColZ,
-        verColW,
-        0.35,
-        verColD,
-        `${name}_Veranda_Floor`
-      )
-
       // Veranda sloped roof
       const verandaRoof = new THREE.Mesh(materials.boxGeometry, roofMat)
       verandaRoof.scale.set(width + 0.4, verandaRoofH, verandaDepth + 0.3)
@@ -353,34 +335,6 @@ export class DistrictHelper {
         pillar.position.set(px, (wallHeight * 0.75) / 2 + 0.3, depth / 2 + verandaDepth - 0.2)
         pillar.castShadow = true
         proceduralGroup.add(pillar)
-
-        // World coordinates of pillar
-        let pilX = x
-        let pilZ = z
-        if (facing === 'N') {
-          pilX = x + px
-          pilZ = z + depth / 2 + verandaDepth - 0.2
-        } else if (facing === 'S') {
-          pilX = x - px
-          pilZ = z - (depth / 2 + verandaDepth - 0.2)
-        } else if (facing === 'E') {
-          pilX = x + depth / 2 + verandaDepth - 0.2
-          pilZ = z - px
-        } else if (facing === 'W') {
-          pilX = x - (depth / 2 + verandaDepth - 0.2)
-          pilZ = z + px
-        }
-
-        this.registerBoxCollider(
-          collisionSystem,
-          pilX,
-          (wallHeight * 0.75) / 2 + 0.3,
-          pilZ,
-          0.3,
-          wallHeight * 0.75,
-          0.3,
-          `${name}_Pillar_${p}`
-        )
       }
 
       // Wooden front door
@@ -422,12 +376,19 @@ export class DistrictHelper {
 
     const assetId = isCommercial ? 'building_coastal_arcade' : 'building_heritage_villa'
     const targetScale = isCommercial ? width / 12.0 : width / 14.0
+    const solids = isCommercial ? COASTAL_ARCADE_SOLIDS : HERITAGE_VILLA_SOLIDS
+    // The GLB origin is NOT the building centre: bodies extend toward local -Z and the
+    // ground plane sits at a model-specific height. Lift/lower the model so its base is on
+    // the ground, and register colliders from the same transform so visuals == physics.
+    const yShift = (isCommercial ? COASTAL_ARCADE_Y_SHIFT : HERITAGE_VILLA_Y_SHIFT) * targetScale
+
+    this.registerModelSolids(collisionSystem, solids, x, z, rotY, targetScale, yShift, name)
 
     AssetLoader.getInstance().instantiate(
       assetId,
       houseGroup,
       0,
-      0,
+      yShift,
       0,
       0,
       targetScale,
@@ -438,6 +399,46 @@ export class DistrictHelper {
     )
 
     parent.add(houseGroup)
+  }
+
+  /**
+   * Registers axis-aligned colliders for hand-listed SOLID parts of a GLB model.
+   * Boxes are in model-local space at scale 1 (measured from the GLB mesh bounds).
+   * Transform: scale -> yaw (multiples of 90 deg only, so AABBs stay exact) -> translate.
+   * Roofs, eaves, balconies, awnings and other overhead/decorative parts are intentionally omitted.
+   */
+  public static registerModelSolids(
+    collisionSystem: CollisionSystem,
+    solids: ReadonlyArray<ModelSolid>,
+    x: number,
+    z: number,
+    rotY: number,
+    scale: number,
+    yShift: number,
+    name: string
+  ): void {
+    const c = Math.round(Math.cos(rotY))
+    const sn = Math.round(Math.sin(rotY))
+    for (const part of solids) {
+      let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity
+      for (const lx of [part.min[0], part.max[0]]) {
+        for (const lz of [part.min[2], part.max[2]]) {
+          // three.js Y-rotation: x' = x*cos + z*sin ; z' = -x*sin + z*cos
+          const wx = x + (lx * c + lz * sn) * scale
+          const wz = z + (-lx * sn + lz * c) * scale
+          minX = Math.min(minX, wx); maxX = Math.max(maxX, wx)
+          minZ = Math.min(minZ, wz); maxZ = Math.max(maxZ, wz)
+        }
+      }
+      collisionSystem.addCollider({
+        id: `${name}_${part.id}`,
+        isStatic: true,
+        box: new THREE.Box3(
+          new THREE.Vector3(minX, part.min[1] * scale + yShift, minZ),
+          new THREE.Vector3(maxX, part.max[1] * scale + yShift, maxZ)
+        ),
+      })
+    }
   }
 
   /**
@@ -701,12 +702,14 @@ export class DistrictHelper {
 
     // Mount high-fidelity 3D GLB Victorian Coastal Streetlamp
     const scaleFactor = height / 5.4
+    // The GLB origin is the middle of its bounds, not the pole base: pole base centre is at model
+    // (x=-0.1, y=-2.66, z=-2.66) (ray/mesh-measured). Shift so the pole stands on (x, y, z) like its collider.
     AssetLoader.getInstance().instantiate(
       'prop_coastal_streetlamp',
       lampGroup,
-      0,
-      0,
-      0,
+      0.1 * scaleFactor,
+      2.66 * scaleFactor,
+      2.66 * scaleFactor,
       0,
       scaleFactor,
       () => {
@@ -801,12 +804,14 @@ export class DistrictHelper {
     rotY = 0,
     name = 'Utility_Pole'
   ): THREE.Group {
+    // GLB origin is NOT the pole base: shaft spans model y -5.86..1.94 and is centred at z=-5.62.
+    // Lift it onto the ground and re-centre it on (x, z) so the visible pole matches its 0.6 m collider.
     const poleGroup = AssetLoader.getInstance().instantiate(
       'prop_utility_pole',
       parent,
-      x,
-      0,
-      z,
+      x + 5.62 * Math.sin(rotY),
+      5.86,
+      z + 5.62 * Math.cos(rotY),
       rotY
     )
 
