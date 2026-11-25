@@ -28,6 +28,7 @@ export class CityNPCManager {
   private gltfAnanya: GLTF | null = null
   private isLoaded = false
   private isDisposed = false
+  private density = 1.0
 
   constructor(collisionSystem: CollisionSystem, interactionManager: InteractionManager) {
     this.collisionSystem = collisionSystem
@@ -365,6 +366,7 @@ export class CityNPCManager {
         }
       }
     }
+    this.setDensity(this.density)
   }
 
   public getAllNPCs(): CityNPC[] {
@@ -375,11 +377,31 @@ export class CityNPCManager {
     return this.npcs.find(n => n.id === id)
   }
 
+  public setDensity(density: number): void {
+    this.density = Math.min(1.0, Math.max(0.2, density))
+    const activeCount = Math.max(1, Math.round(this.npcs.length * this.density))
+    for (let i = 0; i < this.npcs.length; i++) {
+      const npc = this.npcs[i]
+      const isCritical = npc.id.startsWith('tc_tourist_pair')
+      const active = i < activeCount || isCritical
+      npc.group.visible = active
+    }
+  }
+
+  public getDensity(): number {
+    return this.density
+  }
+
   public update(dt: number, playerPos: THREE.Vector3): void {
     if (!this.isLoaded) return
 
+    const activeCount = Math.max(1, Math.round(this.npcs.length * this.density))
     for (let i = 0; i < this.npcs.length; i++) {
-      this.npcs[i].update(dt, playerPos, this.npcs)
+      const npc = this.npcs[i]
+      const isCritical = npc.id.startsWith('tc_tourist_pair')
+      if (i < activeCount || isCritical) {
+        npc.update(dt, playerPos, this.npcs)
+      }
     }
   }
 

@@ -1,4 +1,7 @@
 import { clampDelta } from './FrameTime'
+import { QualityManager, type QualitySettings } from '../performance/QualityManager'
+import { Profiler, type ProfilerSnapshot } from '../performance/Profiler'
+import { runBenchmark } from '../performance/Benchmark'
 
 /** Minimum distance (m) between any parked vehicle and an interior entrance. */
 export const DOOR_EXCLUSION_RADIUS = 5.0
@@ -27,6 +30,8 @@ export type EngineEvents = MissionEvents & {
   pointerLockChange: boolean
   interactionPrompt: InteractionPrompt
   dialogue: DialogueMessage | null
+  profiler: ProfilerSnapshot
+  frame: number
 }
 
 export class Engine {
@@ -34,6 +39,8 @@ export class Engine {
   public readonly scene: THREE.Scene
   public readonly camera: THREE.PerspectiveCamera
   public readonly renderer: THREE.WebGLRenderer
+  public readonly qualityManager: QualityManager
+  public readonly profiler: Profiler
 
   public readonly events = new EventEmitter<EngineEvents>()
   public readonly characterId: CharacterId
@@ -79,18 +86,24 @@ export class Engine {
     const height = Math.max(container.clientHeight, 1)
     this.camera = new THREE.PerspectiveCamera(65, width / height, 0.1, 400)
 
+    // Quality & Profiler Initialization
+    this.qualityManager = QualityManager.getInstance()
+    this.profiler = Profiler.getInstance()
+    const quality = this.qualityManager.getSettings()
+
     // 3. Renderer with Intel integrated graphics optimizations & high-quality PBR settings
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: quality.msaaEnabled,
       powerPreference: 'high-performance',
       precision: 'mediump',
     })
     this.renderer.setSize(width, height)
-    // Cap pixel ratio to 1.5 to protect Intel UHD/Iris Xe laptops
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
+    // Resolution scale applied to base devicePixelRatio (capped to protect integrated GPUs)
+    const basePixelRatio = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 1.5)
+    this.renderer.setPixelRatio(Math.max(0.5, Math.min(basePixelRatio * quality.resolutionScale, 2.0)))
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
-    this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.shadowMap.enabled = quality.shadowsEnabled
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.12
 
@@ -100,6 +113,8 @@ export class Engine {
     this.collisionSystem = new CollisionSystem()
     this.materials = new MaterialFactory()
     this.skyAndLighting = new SkyAndLighting(this.scene)
+    this.skyAndLighting.dirLight.castShadow = quality.shadowsEnabled
+    this.skyAndLighting.dirLight.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize)
     this.seaviewTown = new SeaviewTown(this.scene, this.materials, this.collisionSystem)
 
     // 5. Player Entity & Controller
@@ -141,6 +156,7 @@ export class Engine {
 
     // 10. City-Wide Intelligent Pedestrian System
     this.cityNPCManager = new CityNPCManager(this.collisionSystem, this.interactionManager)
+    this.cityNPCManager.setDensity(quality.npcDensity)
     this.scene.add(this.cityNPCManager.group)
 
     this.cityNPCManager.events.on('dialogue', msg => {
@@ -183,10 +199,19 @@ export class Engine {
     // 13. Mission System
     this.missionSystem = new MissionSystem(this.events as unknown as EventEmitter<MissionEvents>)
 
-    // 14. Resize Handling
+    // 14. Quality & Benchmark Setup
+    this.qualityManager.events.on('qualityChanged', (settings: QualitySettings) => {
+      this.applyQualitySettings(settings)
+    })
+
+    if (typeof window !== 'undefined') {
+      ; (window as unknown as { __CTC_BENCH__: typeof runBenchmark }).__CTC_BENCH__ = (opts?: any) => runBenchmark(this, opts)
+    }
+
+    // 15. Resize Handling
     this.setupResize()
 
-    // 15. Start Loop
+    // 16. Start Loop
     this.start()
   }
 
@@ -283,11 +308,7 @@ export class Engine {
   private setupResize(): void {
     const handleResize = () => {
       if (!this.container) return
-      const w = Math.max(this.container.clientWidth, 1)
-      const h = Math.max(this.container.clientHeight, 1)
-      this.camera.aspect = w / h
-      this.camera.updateProjectionMatrix()
-      this.renderer.setSize(w, h)
+      this.updateResolution()
     }
 
     this.boundOnResize = handleResize
@@ -300,6 +321,40 @@ export class Engine {
         window.addEventListener('resize', this.boundOnResize)
       }
     }
+  }
+
+  public applyQualitySettings(settings: QualitySettings): void {
+    if (!this.renderer) return
+
+    // 1. Resolution Scale
+    this.updateResolution(settings.resolutionScale)
+
+    // 2. Shadows Enabled
+    this.renderer.shadowMap.enabled = settings.shadowsEnabled
+    if (this.skyAndLighting?.dirLight) {
+      this.skyAndLighting.dirLight.castShadow = settings.shadowsEnabled
+      // 3. Shadow Map Resolution
+      this.skyAndLighting.dirLight.shadow.mapSize.set(settings.shadowMapSize, settings.shadowMapSize)
+      if (this.skyAndLighting.dirLight.shadow.map) {
+        this.skyAndLighting.dirLight.shadow.map.dispose()
+        this.skyAndLighting.dirLight.shadow.map = null as any
+        this.skyAndLighting.dirLight.shadow.needsUpdate = true
+      }
+    }
+
+    // 4. NPC Density
+    this.cityNPCManager.setDensity(settings.npcDensity)
+  }
+
+  public updateResolution(scale = this.qualityManager.getSettings().resolutionScale): void {
+    if (!this.container || !this.renderer) return
+    const w = Math.max(this.container.clientWidth, 1)
+    const h = Math.max(this.container.clientHeight, 1)
+    this.camera.aspect = w / h
+    this.camera.updateProjectionMatrix()
+    const baseRatio = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 1.5)
+    this.renderer.setPixelRatio(Math.max(0.5, Math.min(baseRatio * scale, 2.0)))
+    this.renderer.setSize(w, h)
   }
 
   public start(): void {
@@ -315,8 +370,11 @@ export class Engine {
       this.animationId = requestAnimationFrame(tick)
 
       if (this.lastTime < 0) { this.lastTime = now; this.lastFpsTime = now }
-      const rawDt = (now - this.lastTime) / 1000
+      const rawFrameMs = now - this.lastTime
+      const rawDt = rawFrameMs / 1000
       this.lastTime = now
+      this.profiler.recordFrame(rawFrameMs)
+      this.events.emit('frame', rawFrameMs)
       // Clamp to [0, 0.05]s: no negative steps, no physics explosions
       const dt = clampDelta(rawDt)
 
@@ -401,6 +459,7 @@ export class Engine {
       this.uiEmissionTimer += dt
       if (this.uiEmissionTimer >= 0.1) {
         this.uiEmissionTimer = 0
+        const snap = this.profiler.getSnapshot(this.renderer, this.scene)
         this.events.emit('stats', {
           fps: this.currentFps,
           frameTime: this.currentFrameTime,
@@ -409,6 +468,7 @@ export class Engine {
           entitiesCount: 1,
         })
         this.events.emit('playerStats', playerStats)
+        this.events.emit('profiler', snap)
       }
     }
 

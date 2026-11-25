@@ -4,6 +4,7 @@ import type { CharacterId } from '../game/entities/Player'
 import type { EngineStats, PlayerStats, MissionObjective, InteractionPrompt, DialogueMessage } from '../game/core/Types'
 import { HUD } from './HUD'
 import { ControlsOverlay } from './ControlsOverlay'
+import { DeveloperOverlay } from './DeveloperOverlay'
 
 export const GameCanvas: React.FC = () => {
   const mountRef = useRef<HTMLDivElement>(null)
@@ -25,6 +26,7 @@ export const GameCanvas: React.FC = () => {
   const [objectives, setObjectives] = useState<MissionObjective[]>([])
   const [interactionPrompt, setInteractionPrompt] = useState<InteractionPrompt | null>(null)
   const [dialogue, setDialogue] = useState<DialogueMessage | null>(null)
+  const [showDevOverlay, setShowDevOverlay] = useState(false)
   const dialogueTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
@@ -70,13 +72,24 @@ export const GameCanvas: React.FC = () => {
       }
     })
 
-    // Listen for 'KeyF' to trigger character hand interaction gesture
+    // Listen for 'KeyF' to trigger character hand interaction gesture & 'F3' for dev overlay
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'KeyF' && !e.repeat) {
         engine.player.triggerHandInteraction()
       }
+      if (e.code === 'F3' && !e.repeat) {
+        e.preventDefault()
+        setShowDevOverlay(prev => !prev)
+      }
     }
     window.addEventListener('keydown', handleKeyDown)
+
+    // Expose dev overlay toggle for browser automation / testing
+    ;(window as unknown as { __CTC_TOGGLE_PROFILER__: (show?: boolean) => void }).__CTC_TOGGLE_PROFILER__ = (
+      show?: boolean
+    ) => {
+      setShowDevOverlay(prev => (typeof show === 'boolean' ? show : !prev))
+    }
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
@@ -138,6 +151,14 @@ export const GameCanvas: React.FC = () => {
         onRequestLock={handleRequestLock}
         onResetPosition={handleResetPosition}
       />
+
+      {/* Developer Performance Profiler Overlay (F3) */}
+      {showDevOverlay && (
+        <DeveloperOverlay
+          engine={engineRef.current}
+          onClose={() => setShowDevOverlay(false)}
+        />
+      )}
     </div>
   )
 }
