@@ -1,11 +1,15 @@
 import * as THREE from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { CollisionSystem } from '../physics/CollisionSystem'
 import type { InteractionManager } from '../interaction/InteractionManager'
 import type { CityNavigationGraph } from './CityNavigationGraph'
 import type { DialogueMessage } from '../core/Types'
 import { EventEmitter } from '../core/EventEmitter'
+import {
+  CharacterCatalog,
+  type CharacterArchetypeId,
+  type AppearanceProfile,
+} from '../entities/CharacterCatalog'
 
 export type CityNPCRole =
   | 'stroller'
@@ -15,7 +19,7 @@ export type CityNPCRole =
   | 'harbour_worker'
   | 'checkpoint_guard'
 
-export type CityNPCArchetype = 'aarav' | 'ananya'
+export type CityNPCArchetype = CharacterArchetypeId
 
 export interface CityNPCConfig {
   id: string
@@ -27,6 +31,7 @@ export interface CityNPCConfig {
   spawnPosition: THREE.Vector3
   facingAngle?: number
   clothingColor?: number
+  appearance?: AppearanceProfile
   dialogueLine: string
   startNodeId?: string
   benchSeatPosition?: THREE.Vector3
@@ -76,10 +81,15 @@ export class CityNPC {
   private talkTimer = 0
   private dialogueLine: string
 
-  // Performance LOD
+  // Performance LOD & whole-character frustum culling
+  private static readonly CHARACTER_SPHERE_CENTER_Y = 0.9
+  private static readonly CHARACTER_BOUNDING_RADIUS = 1.45
+  private readonly worldBoundingSphere = new THREE.Sphere(new THREE.Vector3(), CityNPC.CHARACTER_BOUNDING_RADIUS)
   private distanceToPlayer = 0
   private shadowCasting = true
+  private accessoriesVisible = true
   private lodUpdateTimer = 0
+  public readonly appearance: AppearanceProfile
 
   constructor(
     config: CityNPCConfig,
@@ -102,40 +112,28 @@ export class CityNPC {
     this.collisionSystem = collisionSystem
     this.navGraph = navGraph
     this.interactionId = `npc_talk_${this.id}`
+    this.appearance = config.appearance ?? (config.clothingColor !== undefined ? { topColorHex: config.clothingColor } : {})
 
     this.group.name = `NPC_${this.id}`
     this.group.position.copy(this.position)
     this.group.rotation.y = this.heading
 
-    this.initModel(gltfTemplate, config.clothingColor)
+    this.initModel(gltfTemplate, this.appearance)
     this.setupInitialState(config)
     this.registerInteraction(interactionManager)
   }
 
-  private initModel(gltf: GLTF, clothingColor?: number): void {
-    this.modelScene = SkeletonUtils.clone(gltf.scene) as THREE.Group
+  private initModel(gltf: GLTF, appearance: AppearanceProfile): void {
+    const catalog = CharacterCatalog.getInstance()
+    this.modelScene = catalog.cloneScene(gltf)
+
+    catalog.applyAppearance(this.modelScene, appearance, this.archetype)
+
     this.modelScene.traverse(child => {
       if (child instanceof THREE.Mesh) {
-        child.castShadow = true
+        child.castShadow = !child.userData?.isAccessory
         child.receiveShadow = true
         child.frustumCulled = false
-
-        if (clothingColor !== undefined && child.material) {
-          const matName = (child.material.name || '').toLowerCase()
-          if (
-            matName.includes('shirt') ||
-            matName.includes('overshirt') ||
-            matName.includes('tshirt') ||
-            matName.includes('cloth') ||
-            matName.includes('jacket')
-          ) {
-            const tinted = child.material.clone()
-            if (tinted.color) {
-              tinted.color.setHex(clothingColor)
-            }
-            child.material = tinted
-          }
-        }
       }
     })
 
@@ -263,7 +261,7 @@ export class CityNPC {
     this.currentNodeId = nextNode.id
   }
 
-  public update(dt: number, playerPos: THREE.Vector3, otherNPCs: CityNPC[]): void {
+  public update(dt: number, playerPos: THREE.Vector3, otherNPCs: CityNPC[], cameraFrustum?: THREE.Frustum): void {
     this.distanceToPlayer = this.position.distanceTo(playerPos)
 
     // 1. Distance-based LOD
@@ -273,15 +271,30 @@ export class CityNPC {
       return
     }
 
-    this.group.visible = true
     this.isDormant = false
 
-    // Shadow culling beyond 30m
-    const castShadow = this.distanceToPlayer <= 30
-    if (this.shadowCasting !== castShadow) {
+    // Whole-character frustum culling using a safe padded bounding sphere (never per-submesh)
+    this.worldBoundingSphere.center.set(
+      this.position.x,
+      this.position.y + CityNPC.CHARACTER_SPHERE_CENTER_Y,
+      this.position.z
+    )
+    const inFrustum = cameraFrustum ? cameraFrustum.intersectsSphere(this.worldBoundingSphere) : true
+    this.group.visible = inFrustum
+
+    // Shadow culling beyond 15m & accessory culling beyond 35m
+    const castShadow = this.distanceToPlayer <= 15
+    const showAccessories = this.distanceToPlayer <= 35
+    if (this.shadowCasting !== castShadow || this.accessoriesVisible !== showAccessories) {
       this.shadowCasting = castShadow
+      this.accessoriesVisible = showAccessories
       this.group.traverse(c => {
-        if ((c as THREE.Mesh).isMesh) {
+        if (c.userData?.isAccessory) {
+          c.visible = showAccessories
+          if ((c as THREE.Mesh).isMesh) {
+            c.castShadow = false
+          }
+        } else if ((c as THREE.Mesh).isMesh) {
           c.castShadow = castShadow
         }
       })
@@ -303,7 +316,7 @@ export class CityNPC {
           this.playAction('idle', 0.25)
         }
       }
-      if (this.mixer) this.mixer.update(dt)
+      if (this.mixer && inFrustum) this.mixer.update(dt)
       return
     }
 
@@ -318,8 +331,18 @@ export class CityNPC {
       this.updateStationary(dt)
     }
 
-    // 4. Update skeletal animation mixer
-    if (this.mixer) {
+    // Re-check whole-character frustum after movement so NPCs entering view appear immediately
+    if (cameraFrustum) {
+      this.worldBoundingSphere.center.set(
+        this.position.x,
+        this.position.y + CityNPC.CHARACTER_SPHERE_CENTER_Y,
+        this.position.z
+      )
+      this.group.visible = cameraFrustum.intersectsSphere(this.worldBoundingSphere)
+    }
+
+    // 4. Update skeletal animation mixer only when visible in frustum
+    if (this.mixer && this.group.visible) {
       // Throttle mixer update when medium distance (45m - 80m) to save CPU
       if (this.distanceToPlayer <= 45) {
         this.mixer.update(dt)

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 export type AssetId =
@@ -70,6 +71,7 @@ export class AssetLoader {
   private constructor() {
     if (this.isBrowserEnvironment()) {
       this.loader = new GLTFLoader()
+      this.loader.setMeshoptDecoder(MeshoptDecoder)
     }
   }
 

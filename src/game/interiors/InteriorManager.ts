@@ -24,6 +24,7 @@ export class InteriorManager {
   private materials: MaterialFactory
 
   private configs = new Map<BuildingId, BuildingInteriorConfig>()
+  private interiorShadowLights = new Map<BuildingId, THREE.PointLight>()
   private currentBuildingId: BuildingId | null = null
   private cooldownTimer = 0
 
@@ -211,6 +212,14 @@ export class InteriorManager {
         config
       )
 
+      const shadowLight = room.children.find(
+        (c): c is THREE.PointLight => c instanceof THREE.PointLight && Boolean(c.userData?.isInteriorShadowLight)
+      )
+      if (shadowLight) {
+        shadowLight.castShadow = false
+        this.interiorShadowLights.set(config.id, shadowLight)
+      }
+
       const ox = config.interiorOrigin.x
       const oy = config.interiorOrigin.y
       const oz = config.interiorOrigin.z
@@ -276,6 +285,11 @@ export class InteriorManager {
 
     this.currentBuildingId = buildingId
     this.cooldownTimer = 0.5
+
+    const activeLight = this.interiorShadowLights.get(buildingId)
+    if (activeLight) {
+      activeLight.castShadow = true
+    }
 
     // Teleport player to interior spawn location
     player.setPosition(config.interiorSpawnPos.x, config.interiorSpawnPos.y, config.interiorSpawnPos.z)
@@ -348,6 +362,11 @@ export class InteriorManager {
     this.currentBuildingId = null
     this.cooldownTimer = 0.5
 
+    const prevLight = this.interiorShadowLights.get(prevId)
+    if (prevLight) {
+      prevLight.castShadow = false
+    }
+
     // Teleport player back to exterior exit location
     player.setPosition(config.exteriorExitPos.x, config.exteriorExitPos.y, config.exteriorExitPos.z)
     player.modelRoot.rotation.y = Math.PI
@@ -406,6 +425,7 @@ export class InteriorManager {
       this.interactionManager.unregister(id)
     }
     this.registeredInteractableIds.clear()
+    this.interiorShadowLights.clear()
     this.currentBuildingId = null
     this.group.clear()
     this.events.removeAllListeners()

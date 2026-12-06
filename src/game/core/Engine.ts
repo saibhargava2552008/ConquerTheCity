@@ -21,6 +21,13 @@ import { InteriorManager } from '../interiors/InteriorManager'
 import { WorldInteractions } from '../interaction/WorldInteractions'
 import { MissionSystem } from '../systems/MissionSystem'
 import type { MissionEvents } from '../systems/MissionSystem'
+import { CombatManager } from '../combat/CombatManager'
+import { MissionController } from '../missions/MissionController'
+import { CHAPTER_1_MISSIONS } from '../missions/campaigns/Chapter1Missions'
+import { CHAPTER_2_MISSIONS } from '../missions/campaigns/Chapter2Missions'
+import { CHAPTER_3_MISSIONS } from '../missions/campaigns/Chapter3Missions'
+import { CHAPTER_4_MISSIONS } from '../missions/campaigns/Chapter4Missions'
+import { SIDE_MISSIONS, DYNAMIC_EVENTS } from '../missions/campaigns/SideMissionsAndEvents'
 import { EventEmitter } from './EventEmitter'
 import type { EngineStats, PlayerStats, InteractionPrompt, DialogueMessage } from './Types'
 
@@ -58,6 +65,8 @@ export class Engine {
   public readonly interiorManager: InteriorManager
   public readonly worldInteractions: WorldInteractions
   public readonly missionSystem: MissionSystem
+  public readonly combatManager: CombatManager
+  public readonly missionController: MissionController
 
   private animationId = 0
   private isRunning = false
@@ -105,14 +114,14 @@ export class Engine {
     this.renderer.shadowMap.enabled = quality.shadowsEnabled
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.12
+    this.renderer.toneMappingExposure = 1.04
 
     container.appendChild(this.renderer.domElement)
 
     // 4. Core Systems & Seaview Town World Generation
     this.collisionSystem = new CollisionSystem()
     this.materials = new MaterialFactory()
-    this.skyAndLighting = new SkyAndLighting(this.scene)
+    this.skyAndLighting = new SkyAndLighting(this.scene, this.renderer)
     this.skyAndLighting.dirLight.castShadow = quality.shadowsEnabled
     this.skyAndLighting.dirLight.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize)
     this.seaviewTown = new SeaviewTown(this.scene, this.materials, this.collisionSystem)
@@ -155,7 +164,7 @@ export class Engine {
     this.spawnVehicles()
 
     // 10. City-Wide Intelligent Pedestrian System
-    this.cityNPCManager = new CityNPCManager(this.collisionSystem, this.interactionManager)
+    this.cityNPCManager = new CityNPCManager(this.collisionSystem, this.interactionManager, this.characterId)
     this.cityNPCManager.setDensity(quality.npcDensity)
     this.scene.add(this.cityNPCManager.group)
 
@@ -196,8 +205,26 @@ export class Engine {
       this.events.emit('dialogue', msg)
     })
 
-    // 13. Mission System
+    // 13. Mission & Combat Systems
     this.missionSystem = new MissionSystem(this.events as unknown as EventEmitter<MissionEvents>)
+    this.combatManager = new CombatManager(this.collisionSystem)
+    this.scene.add(this.combatManager.group)
+
+    this.missionController = new MissionController(
+      this.interactionManager,
+      this.combatManager,
+      this.playerController,
+      this.vehicleManager
+    )
+    this.scene.add(this.missionController.worldMarkers.group)
+    this.missionController.registerContent(
+      [...CHAPTER_1_MISSIONS, ...CHAPTER_2_MISSIONS, ...CHAPTER_3_MISSIONS, ...CHAPTER_4_MISSIONS],
+      SIDE_MISSIONS,
+      DYNAMIC_EVENTS
+    )
+    this.missionController.events.on('dialogue', msg => {
+      this.events.emit('dialogue', msg)
+    })
 
     // 14. Quality & Benchmark Setup
     this.qualityManager.events.on('qualityChanged', (settings: QualitySettings) => {
@@ -418,6 +445,15 @@ export class Engine {
         // Player kinematics & simulation using camera's horizontal forward & right vectors
         playerStats = this.playerController.update(input, this.camera, dt)
         this.vehicleManager.update(dt, input, this.player, this.thirdPersonCamera)
+
+        // Combat inputs (on foot only)
+        this.combatManager.setBlocking(Boolean(input.block))
+        if (input.dodge) {
+          this.combatManager.triggerDodge(this.playerController, this.camera)
+        }
+        if (input.attack) {
+          this.combatManager.performMeleeAttack(this.player, this.playerController)
+        }
       }
 
       // Update camera follow to track player's new position
@@ -427,7 +463,7 @@ export class Engine {
       this.seaviewTown.update(dt, playerStats.position)
 
       // Update City-Wide NPC population and intelligent navigation
-      this.cityNPCManager.update(dt, playerStats.position)
+      this.cityNPCManager.update(dt, playerStats.position, this.camera)
 
       // Update Building Entrance & Interior System
       this.interiorManager.update(dt, playerStats.position, this.player, this.thirdPersonCamera)
@@ -435,12 +471,14 @@ export class Engine {
       // Update directional light & shadow coverage
       this.skyAndLighting.update(playerStats.position)
 
-      // Update missions / objectives
-      this.missionSystem.update(playerStats.position)
-
-      // Update interaction system with proximity detection, priority resolution, and KeyF interact input
+      // Update interaction system & mission controller with camera forward
       const camForward = new THREE.Vector3()
       this.thirdPersonCamera.getHorizontalForward(camForward)
+
+      // Update missions / objectives & combat
+      this.missionSystem.update(playerStats.position)
+      this.combatManager.update(dt, playerStats.position, this.camera)
+      this.missionController.update(dt, playerStats.position, camForward)
 
       this.interactionManager.update(playerStats.position, input.interact, this.player, {
         dt,
@@ -497,6 +535,8 @@ export class Engine {
     }
 
     this.inputManager.dispose()
+    this.missionController.dispose()
+    this.combatManager.dispose()
     this.worldInteractions.dispose()
     this.interactionManager.dispose()
     this.vehicleManager.dispose()

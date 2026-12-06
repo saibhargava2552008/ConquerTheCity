@@ -1,10 +1,11 @@
 import * as THREE from 'three'
-import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { Entity } from './Entity'
 import type { MovementState } from '../core/Types'
 import { damp, clamp } from '../physics/MathUtils'
 import { RiderPoseSolver } from './RiderPoseSolver'
 import type { RiderPose } from '../vehicles/VehicleTypes'
+import { CharacterCatalog } from './CharacterCatalog'
 
 export type CharacterId = 'aarav' | 'ananya'
 
@@ -224,22 +225,22 @@ export class Player extends Entity {
   }
 
   /**
-   * Asynchronously loads character 3D GLTF asset with shadow binding and animation setup
+   * Asynchronously loads character 3D GLTF asset via shared CharacterCatalog cache
    */
   private loadModel(url: string): void {
     try {
-      const loader = new GLTFLoader()
-      loader.load(
-        url,
-        (gltf: GLTF) => {
-          this.onModelLoaded(gltf)
-        },
-        undefined,
-        (err: unknown) => {
-          console.warn(`[Player] Failed to load 3D character asset (${this.characterId}) from ${url}. Using procedural model fallback.`, err)
+      const catalog = CharacterCatalog.getInstance()
+      catalog.loadByUrl(url).then(gltf => {
+        if (!gltf) {
+          console.warn(`[Player] Failed to load 3D character asset (${this.characterId}) from ${url}. Using procedural model fallback.`)
           this.loadFailed = true
+          return
         }
-      )
+        this.onModelLoaded(gltf)
+      }).catch((err: unknown) => {
+        console.warn(`[Player] Failed to load 3D character asset (${this.characterId}) from ${url}. Using procedural model fallback.`, err)
+        this.loadFailed = true
+      })
     } catch (err) {
       console.warn(`[Player] Error initiating 3D character model load:`, err)
       this.loadFailed = true
@@ -251,7 +252,7 @@ export class Player extends Entity {
       return
     }
 
-    this.characterModel = gltf.scene
+    this.characterModel = CharacterCatalog.getInstance().cloneScene(gltf)
 
     // Setup shadows and render optimization for mobile / Intel graphics
     this.characterModel.traverse(child => {

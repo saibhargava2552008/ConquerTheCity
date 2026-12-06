@@ -181,11 +181,12 @@ export class InteriorBuilder {
     frameR.position.set(doorWidth / 2, 1.2, d / 2)
     roomGroup.add(frameR)
 
-    // 4. Warm Interior PBR Point Illumination
+    // 4. Warm Interior PBR Point Illumination (shadow map enabled only when player enters this interior)
     const light = new THREE.PointLight(config.lightColorHex, 1.6, Math.max(w, d) * 1.5, 1.4)
     light.position.set(0, h - 0.5, 0)
-    light.castShadow = true
+    light.castShadow = false
     light.shadow.bias = -0.002
+    light.userData.isInteriorShadowLight = true
     roomGroup.add(light)
 
     // Secondary subtle ambient fill for warm soft shadows
