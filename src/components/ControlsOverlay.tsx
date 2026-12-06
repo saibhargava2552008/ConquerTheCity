@@ -1,5 +1,6 @@
 import React from 'react'
 import type { CharacterId } from '../game/entities/Player'
+import type { AuthUserSummary } from '../services/authService'
 
 interface ControlsOverlayProps {
   isLocked: boolean
@@ -7,6 +8,10 @@ interface ControlsOverlayProps {
   onSelectCharacter: (id: CharacterId) => void
   onRequestLock: () => void
   onResetPosition?: () => void
+  authUser?: AuthUserSummary | null
+  onOpenAuth?: () => void
+  onOpenFeedback?: () => void
+  onOpenSettings?: () => void
 }
 
 export const ControlsOverlay: React.FC<ControlsOverlayProps> = ({
@@ -15,6 +20,10 @@ export const ControlsOverlay: React.FC<ControlsOverlayProps> = ({
   onSelectCharacter,
   onRequestLock,
   onResetPosition,
+  authUser,
+  onOpenAuth,
+  onOpenFeedback,
+  onOpenSettings,
 }) => {
   if (isLocked) {
     return (
@@ -180,6 +189,21 @@ export const ControlsOverlay: React.FC<ControlsOverlayProps> = ({
           {onResetPosition && (
             <button className="secondary-btn" onClick={onResetPosition}>
               Reset to Spawn
+            </button>
+          )}
+          {onOpenAuth && (
+            <button className="secondary-btn" onClick={onOpenAuth}>
+              {authUser ? `Account: ${authUser.displayName || authUser.email || 'Signed In'}` : 'Sign In (Optional)'}
+            </button>
+          )}
+          {onOpenSettings && (
+            <button className="secondary-btn" onClick={onOpenSettings} data-testid="controls-settings-btn">
+              Settings
+            </button>
+          )}
+          {onOpenFeedback && (
+            <button className="secondary-btn" onClick={onOpenFeedback}>
+              Send Feedback
             </button>
           )}
         </div>

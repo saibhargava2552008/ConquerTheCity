@@ -17,9 +17,16 @@ import { ControlsOverlay } from './ControlsOverlay'
 import { DeveloperOverlay } from './DeveloperOverlay'
 import { MissionOverlay } from './MissionOverlay'
 import { MissionGuideHUD } from './MissionGuideHUD'
+import { AuthModal } from './AuthModal'
+import { FeedbackModal } from './FeedbackModal'
+import { WelcomeAccountScreen } from './WelcomeAccountScreen'
+import { SettingsModal } from './SettingsModal'
 import { TUTORIAL_HINTS, type TutorialHint } from '../game/missions/MissionGuidance'
+import { subscribeToAuthState, type AuthUserSummary } from '../services/authService'
+import { isTextEntryActive } from '../game/input/InputManager'
 
 const TUTORIAL_STORAGE_KEY = 'ctc_tutorial_seen_v1'
+const FEEDBACK_PROMPTED_LEVELS_KEY = 'ctc_feedback_prompted_levels_v1'
 
 export const GameCanvas: React.FC = () => {
   const mountRef = useRef<HTMLDivElement>(null)
@@ -57,6 +64,23 @@ export const GameCanvas: React.FC = () => {
   const [guideVisible, setGuideVisible] = useState(true)
   const userHidGuideRef = useRef(false)
   const [tutorialHint, setTutorialHint] = useState<TutorialHint | null>(null)
+  const [authUser, setAuthUser] = useState<AuthUserSummary | null>(null)
+  const [hasCompletedAccountGate, setHasCompletedAccountGate] = useState(false)
+  const [showAuthModal, setShowAuthModal] = useState(false)
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false)
+  const [showSettingsModal, setShowSettingsModal] = useState(false)
+  const textModalOpenRef = useRef(false)
+  const [completionFeedbackMissionId, setCompletionFeedbackMissionId] = useState<string | null>(null)
+  const promptedFeedbackLevelsRef = useRef<Set<string>>(
+    (() => {
+      try {
+        const raw = typeof window !== 'undefined' ? localStorage.getItem(FEEDBACK_PROMPTED_LEVELS_KEY) : null
+        return new Set<string>(raw ? (JSON.parse(raw) as string[]) : [])
+      } catch {
+        return new Set<string>()
+      }
+    })()
+  )
   const dialogueTimerRef = useRef<number | null>(null)
   const damageFlashTimerRef = useRef<number | null>(null)
   const achievementTimerRef = useRef<number | null>(null)
@@ -83,6 +107,24 @@ export const GameCanvas: React.FC = () => {
       setIsReplay(ev.isReplay)
       if (ev.phase === 'briefing' || ev.phase === 'choice' || ev.phase === 'completed' || ev.phase === 'failed') {
         engine.inputManager.exitPointerLock()
+      }
+      if (ev.phase === 'completed' && ev.mission?.id) {
+        if (!promptedFeedbackLevelsRef.current.has(ev.mission.id)) {
+          promptedFeedbackLevelsRef.current.add(ev.mission.id)
+          try {
+            localStorage.setItem(
+              FEEDBACK_PROMPTED_LEVELS_KEY,
+              JSON.stringify([...promptedFeedbackLevelsRef.current])
+            )
+          } catch {
+            // ignore storage errors
+          }
+          setCompletionFeedbackMissionId(ev.mission.id)
+        } else {
+          setCompletionFeedbackMissionId(null)
+        }
+      } else {
+        setCompletionFeedbackMissionId(null)
       }
       if (ev.phase === 'active' && !userHidGuideRef.current) {
         setGuideVisible(true)
@@ -153,6 +195,9 @@ export const GameCanvas: React.FC = () => {
 
     // Listen for 'KeyF' to trigger character hand interaction gesture & 'F3' for dev overlay
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (textModalOpenRef.current || isTextEntryActive(e.target)) {
+        return
+      }
       if (e.code === 'KeyF' && !e.repeat) {
         engine.player.triggerHandInteraction()
       }
@@ -252,16 +297,32 @@ export const GameCanvas: React.FC = () => {
   }, [])
 
   useEffect(() => {
+    return subscribeToAuthState(user => {
+      setAuthUser(user)
+    })
+  }, [])
+
+  useEffect(() => {
+    const textModalOpen = showAuthModal || showFeedbackModal
+    textModalOpenRef.current = textModalOpen
+    engineRef.current?.inputManager.setShortcutsBlocked(textModalOpen)
+  }, [showAuthModal, showFeedbackModal])
+
+  useEffect(() => {
     const shouldPause =
+      !hasCompletedAccountGate ||
       !isLocked ||
       showJournal ||
       puzzleOpen ||
+      showAuthModal ||
+      showFeedbackModal ||
+      showSettingsModal ||
       missionPhase === 'briefing' ||
       missionPhase === 'choice' ||
       missionPhase === 'completed' ||
       missionPhase === 'failed'
     engineRef.current?.setPaused(shouldPause)
-  }, [isLocked, showJournal, puzzleOpen, missionPhase])
+  }, [hasCompletedAccountGate, isLocked, showJournal, puzzleOpen, showAuthModal, showFeedbackModal, showSettingsModal, missionPhase])
 
   useEffect(() => {
     if (!isLocked && missionPhase === 'idle') return
@@ -320,6 +381,14 @@ export const GameCanvas: React.FC = () => {
         onOpenJournal={() => {
           engineRef.current?.inputManager.exitPointerLock()
           setShowJournal(true)
+        }}
+        onOpenFeedback={() => {
+          engineRef.current?.inputManager.exitPointerLock()
+          setShowFeedbackModal(true)
+        }}
+        onOpenSettings={() => {
+          engineRef.current?.inputManager.exitPointerLock()
+          setShowSettingsModal(true)
         }}
       />
 
@@ -401,19 +470,81 @@ export const GameCanvas: React.FC = () => {
               engineRef.current.missionController.refreshWorldStartTriggers()
             }
           }}
+          showCompletionFeedbackPrompt={
+            missionPhase === 'completed' &&
+            Boolean(activeMission?.id) &&
+            completionFeedbackMissionId === activeMission?.id
+          }
+          onGiveCompletionFeedback={() => {
+            setCompletionFeedbackMissionId(null)
+            setShowFeedbackModal(true)
+          }}
+          onDismissCompletionFeedback={() => {
+            setCompletionFeedbackMissionId(null)
+          }}
         />
       )}
 
+      {/* Initial Welcome / Account Selection Screen */}
+      {!hasCompletedAccountGate &&
+        missionPhase === 'idle' &&
+        !showJournal &&
+        !showAuthModal &&
+        !showFeedbackModal &&
+        !showSettingsModal && (
+          <WelcomeAccountScreen
+            authUser={authUser}
+            onChooseSignIn={() => {
+              if (authUser) {
+                setHasCompletedAccountGate(true)
+              } else {
+                setShowAuthModal(true)
+              }
+            }}
+            onContinueAsGuest={() => setHasCompletedAccountGate(true)}
+          />
+        )}
+
       {/* Controls and Pause/Entry Overlay */}
-      {missionPhase === 'idle' && !showJournal && (
-        <ControlsOverlay
-          isLocked={isLocked}
-          selectedCharacter={selectedCharacter}
-          onSelectCharacter={handleSelectCharacter}
-          onRequestLock={handleRequestLock}
-          onResetPosition={handleResetPosition}
-        />
-      )}
+      {hasCompletedAccountGate &&
+        missionPhase === 'idle' &&
+        !showJournal &&
+        !showAuthModal &&
+        !showFeedbackModal &&
+        !showSettingsModal && (
+          <ControlsOverlay
+            isLocked={isLocked}
+            selectedCharacter={selectedCharacter}
+            onSelectCharacter={handleSelectCharacter}
+            onRequestLock={handleRequestLock}
+            onResetPosition={handleResetPosition}
+            authUser={authUser}
+            onOpenAuth={() => setShowAuthModal(true)}
+            onOpenFeedback={() => setShowFeedbackModal(true)}
+            onOpenSettings={() => setShowSettingsModal(true)}
+          />
+        )}
+
+      {/* Settings & Optional Firebase Auth / Feedback Modals */}
+      <SettingsModal
+        open={showSettingsModal}
+        engine={engineRef.current}
+        authUser={authUser}
+        onClose={() => setShowSettingsModal(false)}
+        onOpenFeedback={() => setShowFeedbackModal(true)}
+        onOpenAuth={() => setShowAuthModal(true)}
+      />
+      <AuthModal
+        open={showAuthModal}
+        user={authUser}
+        onClose={() => setShowAuthModal(false)}
+        onSuccess={() => setHasCompletedAccountGate(true)}
+      />
+      <FeedbackModal
+        open={showFeedbackModal}
+        user={authUser}
+        onClose={() => setShowFeedbackModal(false)}
+      />
 
       {/* Developer Performance Profiler Overlay (F3) */}
       {showDevOverlay && (

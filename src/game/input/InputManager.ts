@@ -1,5 +1,25 @@
 import type { InputState } from '../core/Types'
 
+export function isEditableEventTarget(target: EventTarget | null | undefined): boolean {
+  if (!target || typeof target !== 'object') return false
+  const el = target as {
+    tagName?: string
+    isContentEditable?: boolean
+    getAttribute?: (name: string) => string | null
+  }
+  if (el.isContentEditable) return true
+  const tag = typeof el.tagName === 'string' ? el.tagName.toUpperCase() : ''
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
+  if (typeof el.getAttribute === 'function' && el.getAttribute('contenteditable') === 'true') return true
+  return false
+}
+
+export function isTextEntryActive(eventTarget?: EventTarget | null): boolean {
+  if (isEditableEventTarget(eventTarget)) return true
+  if (typeof document !== 'undefined' && isEditableEventTarget(document.activeElement)) return true
+  return false
+}
+
 export class InputManager {
   private domElement: HTMLElement
   private state: InputState = {
@@ -20,6 +40,7 @@ export class InputManager {
   }
 
   private isLocked = false
+  private shortcutsBlocked = false
   private onLockStateChange?: (locked: boolean) => void
   private isInteractKeyDown = false
   private isAttackKeyDown = false
@@ -145,6 +166,11 @@ export class InputManager {
   }
 
   private onKeyDown(e: KeyboardEvent): void {
+    if (this.shortcutsBlocked || isTextEntryActive(e.target)) {
+      this.resetHeldKeys()
+      return
+    }
+
     // Avoid interfering with browser shortcuts if Alt/Meta are pressed
     if (e.altKey || e.metaKey) {
       this.resetHeldKeys()
@@ -203,6 +229,11 @@ export class InputManager {
   }
 
   private onKeyUp(e: KeyboardEvent): void {
+    if (this.shortcutsBlocked || isTextEntryActive(e.target)) {
+      this.resetHeldKeys()
+      return
+    }
+
     switch (e.code) {
       case 'KeyW':
       case 'ArrowUp':
@@ -306,6 +337,13 @@ export class InputManager {
     this.state.scrollDelta = 0
 
     return snapshot
+  }
+
+  public setShortcutsBlocked(blocked: boolean): void {
+    this.shortcutsBlocked = blocked
+    if (blocked) {
+      this.resetHeldKeys()
+    }
   }
 
   public getIsLocked(): boolean {
