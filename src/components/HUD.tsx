@@ -16,6 +16,8 @@ interface HUDProps {
   achievementToast?: { title: string; description: string } | null
   damageFlash?: boolean
   onOpenJournal?: () => void
+  onOpenFeedback?: () => void
+  onOpenSettings?: () => void
 }
 
 export const HUD: React.FC<HUDProps> = ({
@@ -31,6 +33,8 @@ export const HUD: React.FC<HUDProps> = ({
   achievementToast,
   damageFlash,
   onOpenJournal,
+  onOpenFeedback,
+  onOpenSettings,
 }) => {
   const fps = stats ? stats.fps : 60
   const frameTime = stats ? stats.frameTime : 16.6
@@ -220,11 +224,11 @@ export const HUD: React.FC<HUDProps> = ({
           </div>
         )}
 
-        <div style={{ marginTop: '8px', pointerEvents: 'auto' }}>
+        <div style={{ marginTop: '8px', pointerEvents: 'auto', display: 'flex', gap: '6px' }}>
           <button
             onClick={onOpenJournal}
             style={{
-              width: '100%',
+              flex: 1,
               background: 'rgba(255,255,255,0.08)',
               border: '1px solid rgba(255,255,255,0.16)',
               borderRadius: '6px',
@@ -234,8 +238,42 @@ export const HUD: React.FC<HUDProps> = ({
               cursor: 'pointer',
             }}
           >
-            [M] Map & Mission Journal
+            [M] Journal & Map
           </button>
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              data-testid="hud-settings-btn"
+              style={{
+                background: 'rgba(255, 255, 255, 0.08)',
+                border: '1px solid rgba(255, 255, 255, 0.2)',
+                borderRadius: '6px',
+                color: '#e2e8f0',
+                fontSize: '11px',
+                padding: '4px 8px',
+                cursor: 'pointer',
+              }}
+            >
+              Settings
+            </button>
+          )}
+          {onOpenFeedback && (
+            <button
+              onClick={onOpenFeedback}
+              style={{
+                background: 'rgba(255, 183, 3, 0.14)',
+                border: '1px solid rgba(255, 183, 3, 0.35)',
+                borderRadius: '6px',
+                color: '#ffd166',
+                fontSize: '11px',
+                padding: '4px 8px',
+                cursor: 'pointer',
+              }}
+            >
+              Feedback
+            </button>
+          )}
         </div>
       </div>
 

@@ -11,6 +11,7 @@
     "test": "npx tsx scripts/test_frame_time.ts && npx tsx scripts/test_p0_profiler.ts && npx tsx scripts/test_bug07_edge_trigger.ts && npx tsx src/game/physics/movement-tests.ts && npx tsx scripts/test_animation_transitions.ts && npx tsx scripts/test_world_accessibility.ts"
   },
   "dependencies": {
+    "firebase": "^13.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0"

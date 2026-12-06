@@ -36,6 +36,9 @@ interface MissionOverlayProps {
   onSubmitChoice: (opt: MissionChoiceOption) => void
   onReplayMission: (missionId: string) => void
   onResetSave: () => void
+  showCompletionFeedbackPrompt?: boolean
+  onGiveCompletionFeedback?: () => void
+  onDismissCompletionFeedback?: () => void
 }
 
 const modalBackdropStyle: React.CSSProperties = {
@@ -117,6 +120,9 @@ export const MissionOverlay: React.FC<MissionOverlayProps> = ({
   onSubmitChoice,
   onReplayMission,
   onResetSave,
+  showCompletionFeedbackPrompt,
+  onGiveCompletionFeedback,
+  onDismissCompletionFeedback,
 }) => {
   const [tab, setTab] = useState<'map' | 'campaign' | 'side' | 'intel'>('map')
 
@@ -222,6 +228,58 @@ export const MissionOverlay: React.FC<MissionOverlayProps> = ({
             <div style={{ background: 'rgba(56, 189, 248, 0.1)', border: '1px solid rgba(56, 189, 248, 0.3)', borderRadius: '8px', padding: '12px', marginBottom: '16px' }}>
               <div style={{ fontSize: '11px', color: '#38bdf8', fontWeight: 700 }}>INTEL UNLOCKED: {lore.title}</div>
               <div style={{ fontSize: '13px', color: '#e2e8f0', marginTop: '4px' }}>{lore.summary}</div>
+            </div>
+          )}
+          {showCompletionFeedbackPrompt && (
+            <div
+              data-testid="completion-feedback-prompt"
+              style={{
+                background: 'rgba(255, 183, 3, 0.1)',
+                border: '1px solid rgba(255, 183, 3, 0.35)',
+                borderRadius: '10px',
+                padding: '12px 14px',
+                marginBottom: '16px',
+              }}
+            >
+              <div style={{ fontSize: '13px', fontWeight: 700, color: '#ffd166', marginBottom: '6px' }}>
+                Enjoyed this level? Share your feedback and help us improve!
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  data-testid="completion-give-feedback-btn"
+                  onClick={onGiveCompletionFeedback}
+                  style={{
+                    padding: '7px 12px',
+                    borderRadius: '7px',
+                    border: 'none',
+                    background: 'linear-gradient(135deg, #ffb703, #fb8500)',
+                    color: '#08101c',
+                    fontWeight: 700,
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Give Feedback
+                </button>
+                <button
+                  type="button"
+                  data-testid="completion-maybe-later-btn"
+                  onClick={onDismissCompletionFeedback}
+                  style={{
+                    padding: '7px 12px',
+                    borderRadius: '7px',
+                    border: '1px solid rgba(255,255,255,0.2)',
+                    background: 'rgba(255,255,255,0.06)',
+                    color: '#cbd5e1',
+                    fontWeight: 600,
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Maybe Later
+                </button>
+              </div>
             </div>
           )}
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
