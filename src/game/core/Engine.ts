@@ -70,6 +70,7 @@ export class Engine {
 
   private animationId = 0
   private isRunning = false
+  private isPaused = false
   private lastTime = 0
 
   // Performance / FPS tracking
@@ -417,6 +418,25 @@ export class Engine {
       // Read Input
       const input = this.inputManager.consumeInput()
 
+      if (this.isPaused) {
+        // Render frozen world behind pause/journal/briefing overlays without advancing gameplay, AI, or timers
+        this.renderer.render(this.scene, this.camera)
+        this.uiEmissionTimer += dt
+        if (this.uiEmissionTimer >= 0.1) {
+          this.uiEmissionTimer = 0
+          const snap = this.profiler.getSnapshot(this.renderer, this.scene)
+          this.events.emit('stats', {
+            fps: this.currentFps,
+            frameTime: this.currentFrameTime,
+            drawCalls: this.renderer.info.render.calls,
+            triangles: this.renderer.info.render.triangles,
+            entitiesCount: 1,
+          })
+          this.events.emit('profiler', snap)
+        }
+        return
+      }
+
       // Mouse camera rotation
       this.thirdPersonCamera.handleInput(input.movementX, input.movementY, input.scrollDelta)
 
@@ -511,6 +531,19 @@ export class Engine {
     }
 
     this.animationId = requestAnimationFrame(tick)
+  }
+
+  public setPaused(paused: boolean): void {
+    if (this.isPaused === paused) return
+    this.isPaused = paused
+    if (paused) {
+      this.inputManager.resetHeldKeys()
+      this.combatManager.setBlocking(false)
+    }
+  }
+
+  public getIsPaused(): boolean {
+    return this.isPaused
   }
 
   public stop(): void {
