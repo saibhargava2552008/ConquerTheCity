@@ -169,54 +169,23 @@ export class TownCentre {
       }
     )
 
-    // Lighthouse Foundation & Tower Colliders (leaving the South entrance archway walkable)
-    // Main Tower & Rear Base Collider (Z: -8.0 to -3.2)
-    DistrictHelper.registerBoxCollider(
-      collisionSystem,
-      0,
-      (baseH + towerH + 6) / 2,
-      -5.6,
-      6.4,
-      baseH + towerH + 6,
-      4.8,
-      'Seaview_Lighthouse_Main'
-    )
-
-    // West Base Flank Wall
-    DistrictHelper.registerBoxCollider(
-      collisionSystem,
-      -2.2,
-      baseH / 2,
-      -2.4,
-      2.0,
-      baseH,
-      1.6,
-      'Seaview_Lighthouse_Flank_W'
-    )
-
-    // East Base Flank Wall
-    DistrictHelper.registerBoxCollider(
-      collisionSystem,
-      2.2,
-      baseH / 2,
-      -2.4,
-      2.0,
-      baseH,
-      1.6,
-      'Seaview_Lighthouse_Flank_E'
-    )
-
-    // Archway Header Collider (above Y = 2.6m)
-    DistrictHelper.registerBoxCollider(
-      collisionSystem,
-      0,
-      3.3,
-      -2.4,
-      2.4,
-      1.4,
-      1.6,
-      'Seaview_Lighthouse_Arch_Header'
-    )
+    // Lighthouse tower colliders. The GLB (scale 1, instantiated at z=-6.3) renders an octagonal shaft
+    // centred on world (0, -22.35). Ray-measured footprint radius at ground level: 1.8 m along Z,
+    // ~2.55 m along X and on the diagonals. Three overlapping boxes approximate that octagon (inset ~0.1 m);
+    // the wider gallery ring above is overhead and deliberately not solid.
+    const lhZ = -22.35
+    for (const [suffix, hw, hd] of [['Main', 2.4, 1.0], ['B', 1.0, 1.75], ['C', 1.9, 1.45]] as const) {
+      DistrictHelper.registerBoxCollider(
+        collisionSystem,
+        0,
+        15,
+        lhZ,
+        hw * 2,
+        30,
+        hd * 2,
+        `Seaview_Lighthouse_${suffix}`
+      )
+    }
 
     // 3. Stately Royal Palms in the Plaza (positioned clear of all boulevard and road lanes)
     const plazaPalms = [

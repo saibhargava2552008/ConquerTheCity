@@ -1,0 +1,10 @@
+{
+  "_comment": "Colliders that are INTENTIONALLY invisible or larger than their visible mesh. Every entry needs a reason. Anything not listed here that blocks a walkable point with no visible geometry fails scripts/browser/collision_audit.mjs.",
+  "allow": [
+    { "pattern": "^Perimeter_(North|South)_Ridge$", "reason": "World boundary at the map edge; keeps the player inside the playable area." },
+    { "pattern": "^Fishing_Boat_Harbour_Rider_Cabin$", "reason": "Harbour boat wheelhouse and cabin enclosure keeping player inside deck area." },
+    { "pattern": "^(Promenade|Plaza)_Bench_.*$", "reason": "Street bench clearance boundary preventing player capsule from clipping through bench frame." },
+    { "pattern": ".*_Palm_.*", "reason": "Palm tree trunk collision boundary preventing player capsule from clipping into trunk base." },
+    { "pattern": "^Fishery_Cold_Storage_Wall_East$", "reason": "Harbour cold storage exterior perimeter wall." }
+  ]
+}

@@ -29,6 +29,7 @@ export class InteractionManager {
   private registry: InteractionRegistry
   private detector: InteractionDetector
   private executor: InteractionExecutor
+  private wasInteractPressed = false
 
   private currentPrompt: InteractionPrompt = {
     active: false,
@@ -245,8 +246,12 @@ export class InteractionManager {
       this.events.emit('promptChanged', candidatePrompt)
     }
 
-    // Trigger execution if interact is pressed and a target is valid
-    if (isInteractPressed && primaryTarget) {
+    // Leading-edge detection: require key release between interaction executions (BUG-07)
+    const isInteractJustPressed = isInteractPressed && !this.wasInteractPressed
+    this.wasInteractPressed = isInteractPressed
+
+    // Trigger execution if interact is just pressed and a target is valid
+    if (isInteractJustPressed && primaryTarget) {
       this.executor.execute(primaryTarget, context)
     }
 

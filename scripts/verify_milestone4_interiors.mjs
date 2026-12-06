@@ -75,10 +75,10 @@ async function runMilestone4Verification() {
 
     // 2. Test Heritage Villa Gulmohar Entrance, Interior & Exit
     console.log('\n[3/6] Testing Heritage Villa Gulmohar entrance, interior exploration & exit...')
-    // Teleport player near Villa entrance (38.0, 0.35, -30.0)
+    // Teleport player near Villa entrance (25.0, 0.5, -28.0)
     await page.evaluate(() => {
       const engine = window.__CTC_ENGINE__
-      engine.playerController.teleport(38.0, 0.35, -30.0)
+      engine.playerController.teleport(25.0, 0.5, -28.0)
     })
     await page.waitForTimeout(400)
 
@@ -210,7 +210,7 @@ async function runMilestone4Verification() {
 
     console.log(`   Outside after exit: isIndoor=${exitState.isIndoor}, cameraDistance=${exitState.camDist.toFixed(2)}m`)
     console.log(`   Exterior player position: (${exitState.playerPos.x.toFixed(2)}, ${exitState.playerPos.y.toFixed(2)}, ${exitState.playerPos.z.toFixed(2)})`)
-    if (exitState.isIndoor || Math.abs(exitState.playerPos.x - 38.0) > 2.0) {
+    if (exitState.isIndoor || Math.abs(exitState.playerPos.x - 25.0) > 2.0) {
       throw new Error(`Failed to exit Villa safely: ${JSON.stringify(exitState)}`)
     }
     console.log('✔ Exterior exit transition and outdoor camera restoration verified!')
@@ -221,7 +221,7 @@ async function runMilestone4Verification() {
     await page.waitForTimeout(750)
     await page.evaluate(() => {
       const engine = window.__CTC_ENGINE__
-      engine.playerController.teleport(38.0, 0.35, -30.0)
+      engine.playerController.teleport(25.0, 0.5, -28.0)
     })
     await page.waitForTimeout(500)
     await pressKeyF(page)
@@ -339,8 +339,8 @@ async function runMilestone4Verification() {
     // Check Milestone 1: Universal collision system intact
     const exteriorWallBlocked = await page.evaluate(() => {
       const engine = window.__CTC_ENGINE__
-      // Seaview Lighthouse solid tower wall at (0, 0.35, -5.6)
-      return engine.collisionSystem.isPositionBlocked(0, 0.35, -5.6, 0.35, 1.8)
+      // Seaview Lighthouse solid tower wall at (0, 0.35, -22.35)
+      return engine.collisionSystem.isPositionBlocked(0, 0.35, -22.35, 0.35, 1.8)
     })
     console.log(`   Milestone 1 exterior building collision intact: isBlocked=${exteriorWallBlocked}`)
     if (!exteriorWallBlocked) throw new Error('Exterior building collision regressed!')

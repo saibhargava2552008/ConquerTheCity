@@ -2,8 +2,24 @@ import React, { useEffect, useRef, useState, useCallback } from 'react'
 import { Engine } from '../game/core/Engine'
 import type { CharacterId } from '../game/entities/Player'
 import type { EngineStats, PlayerStats, MissionObjective, InteractionPrompt, DialogueMessage } from '../game/core/Types'
+import type {
+  ActiveObjectiveSnapshot,
+  DynamicEventDefinition,
+  MissionChoiceOption,
+  MissionDefinition,
+  MissionPhase,
+  SaveDataV1,
+  SideMissionDefinition,
+} from '../game/missions/MissionTypes'
+import type { PlayerCombatSnapshot } from '../game/combat/CombatTypes'
 import { HUD } from './HUD'
 import { ControlsOverlay } from './ControlsOverlay'
+import { DeveloperOverlay } from './DeveloperOverlay'
+import { MissionOverlay } from './MissionOverlay'
+import { MissionGuideHUD } from './MissionGuideHUD'
+import { TUTORIAL_HINTS, type TutorialHint } from '../game/missions/MissionGuidance'
+
+const TUTORIAL_STORAGE_KEY = 'ctc_tutorial_seen_v1'
 
 export const GameCanvas: React.FC = () => {
   const mountRef = useRef<HTMLDivElement>(null)
@@ -25,7 +41,25 @@ export const GameCanvas: React.FC = () => {
   const [objectives, setObjectives] = useState<MissionObjective[]>([])
   const [interactionPrompt, setInteractionPrompt] = useState<InteractionPrompt | null>(null)
   const [dialogue, setDialogue] = useState<DialogueMessage | null>(null)
+  const [showDevOverlay, setShowDevOverlay] = useState(false)
+  const [missionPhase, setMissionPhase] = useState<MissionPhase>('idle')
+  const [activeMission, setActiveMission] = useState<MissionDefinition | SideMissionDefinition | DynamicEventDefinition | null>(null)
+  const [failureReason, setFailureReason] = useState<string | undefined>(undefined)
+  const [rewardGranted, setRewardGranted] = useState<boolean | undefined>(undefined)
+  const [isReplay, setIsReplay] = useState<boolean | undefined>(undefined)
+  const [missionSnapshot, setMissionSnapshot] = useState<ActiveObjectiveSnapshot | null>(null)
+  const [saveData, setSaveData] = useState<SaveDataV1 | null>(null)
+  const [combatSnapshot, setCombatSnapshot] = useState<PlayerCombatSnapshot | null>(null)
+  const [damageFlash, setDamageFlash] = useState(false)
+  const [achievementToast, setAchievementToast] = useState<{ title: string; description: string } | null>(null)
+  const [showJournal, setShowJournal] = useState(false)
+  const [puzzleOpen, setPuzzleOpen] = useState(false)
+  const [guideVisible, setGuideVisible] = useState(true)
+  const userHidGuideRef = useRef(false)
+  const [tutorialHint, setTutorialHint] = useState<TutorialHint | null>(null)
   const dialogueTimerRef = useRef<number | null>(null)
+  const damageFlashTimerRef = useRef<number | null>(null)
+  const achievementTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     const container = mountRef.current
@@ -34,10 +68,57 @@ export const GameCanvas: React.FC = () => {
     // Instantiate modular engine with ONLY the selected character (preventing loading both models)
     const engine = new Engine(container, selectedCharacter)
     engineRef.current = engine
-    ;(window as unknown as { __CTC_ENGINE__: Engine | null }).__CTC_ENGINE__ = engine
+      ; (window as unknown as { __CTC_ENGINE__: Engine | null }).__CTC_ENGINE__ = engine
 
-    // Initialize objectives
+    // Initialize objectives & mission state
     setObjectives([...engine.missionSystem.getObjectives()])
+    setSaveData({ ...engine.missionController.saveManager.getData() })
+    setCombatSnapshot(engine.combatManager.getSnapshot())
+
+    const unsubMissionPhase = engine.missionController.events.on('missionPhaseChanged', ev => {
+      setMissionPhase(ev.phase)
+      setActiveMission(ev.mission)
+      setFailureReason(ev.failureReason)
+      setRewardGranted(ev.rewardGranted)
+      setIsReplay(ev.isReplay)
+      if (ev.phase === 'briefing' || ev.phase === 'choice' || ev.phase === 'completed' || ev.phase === 'failed') {
+        engine.inputManager.exitPointerLock()
+      }
+      if (ev.phase === 'active' && !userHidGuideRef.current) {
+        setGuideVisible(true)
+      }
+    })
+
+    const unsubObjSnap = engine.missionController.events.on('objectiveSnapshot', snap => {
+      setMissionSnapshot(snap)
+    })
+
+    const unsubSave = engine.missionController.events.on('saveDataChanged', data => {
+      setSaveData({ ...data })
+    })
+
+    const unsubCombat = engine.combatManager.events.on('playerCombatChanged', snap => {
+      setCombatSnapshot(snap)
+    })
+
+    const unsubDamage = engine.combatManager.events.on('damageFeedback', ev => {
+      if (ev.target === 'player') {
+        setDamageFlash(true)
+        if (damageFlashTimerRef.current) clearTimeout(damageFlashTimerRef.current)
+        damageFlashTimerRef.current = window.setTimeout(() => setDamageFlash(false), 260)
+      }
+    })
+
+    const unsubAch = engine.missionController.events.on('achievementUnlocked', ach => {
+      setAchievementToast({ title: ach.title, description: ach.description })
+      if (achievementTimerRef.current) clearTimeout(achievementTimerRef.current)
+      achievementTimerRef.current = window.setTimeout(() => setAchievementToast(null), 4000)
+    })
+
+    const unsubPuzzle = engine.missionController.events.on('puzzleModalRequested', () => {
+      engine.inputManager.exitPointerLock()
+      setPuzzleOpen(true)
+    })
 
     // Subscribe to engine events
     const unsubStats = engine.events.on('stats', newStats => {
@@ -70,13 +151,46 @@ export const GameCanvas: React.FC = () => {
       }
     })
 
-    // Listen for 'KeyF' to trigger character hand interaction gesture
+    // Listen for 'KeyF' to trigger character hand interaction gesture & 'F3' for dev overlay
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'KeyF' && !e.repeat) {
         engine.player.triggerHandInteraction()
       }
+      if (e.code === 'F3' && !e.repeat) {
+        e.preventDefault()
+        setShowDevOverlay(prev => !prev)
+      }
+      if (e.code === 'KeyM' && !e.repeat) {
+        e.preventDefault()
+        setShowJournal(prev => {
+          const next = !prev
+          if (next) engine.inputManager.exitPointerLock()
+          return next
+        })
+      }
+      if (e.code === 'KeyH' && !e.repeat) {
+        e.preventDefault()
+        setGuideVisible(prev => {
+          const next = !prev
+          userHidGuideRef.current = !next
+          return next
+        })
+      }
+      if (e.code === 'KeyX' && !e.repeat) {
+        try {
+          localStorage.setItem(TUTORIAL_STORAGE_KEY, 'skipped')
+        } catch { /* ignore */ }
+        setTutorialHint(null)
+      }
     }
     window.addEventListener('keydown', handleKeyDown)
+
+      // Expose dev overlay toggle for browser automation / testing
+      ; (window as unknown as { __CTC_TOGGLE_PROFILER__: (show?: boolean) => void }).__CTC_TOGGLE_PROFILER__ = (
+        show?: boolean
+      ) => {
+        setShowDevOverlay(prev => (typeof show === 'boolean' ? show : !prev))
+      }
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
@@ -86,12 +200,68 @@ export const GameCanvas: React.FC = () => {
       unsubObjectives()
       unsubPrompt()
       unsubDialogue()
+      unsubMissionPhase()
+      unsubObjSnap()
+      unsubSave()
+      unsubCombat()
+      unsubDamage()
+      unsubAch()
+      unsubPuzzle()
       if (dialogueTimerRef.current) clearTimeout(dialogueTimerRef.current)
+      if (damageFlashTimerRef.current) clearTimeout(damageFlashTimerRef.current)
+      if (achievementTimerRef.current) clearTimeout(achievementTimerRef.current)
       engine.dispose()
       engineRef.current = null
-      ;(window as unknown as { __CTC_ENGINE__: Engine | null }).__CTC_ENGINE__ = null
+        ; (window as unknown as { __CTC_ENGINE__: Engine | null }).__CTC_ENGINE__ = null
     }
   }, [selectedCharacter])
+
+  const markTutorialSeen = useCallback((id: TutorialHint['id'] | 'ALL') => {
+    if (typeof window === 'undefined') return
+    try {
+      if (id === 'ALL') {
+        localStorage.setItem(TUTORIAL_STORAGE_KEY, 'skipped')
+        setTutorialHint(null)
+        return
+      }
+      const raw = localStorage.getItem(TUTORIAL_STORAGE_KEY)
+      if (raw === 'skipped') return
+      const arr: string[] = raw ? JSON.parse(raw) : []
+      if (!arr.includes(id)) {
+        arr.push(id)
+        localStorage.setItem(TUTORIAL_STORAGE_KEY, JSON.stringify(arr))
+      }
+    } catch {
+      // ignore
+    }
+    setTutorialHint(null)
+  }, [])
+
+  const tryShowTutorial = useCallback((id: TutorialHint['id']) => {
+    if (typeof window === 'undefined') return
+    try {
+      const raw = localStorage.getItem(TUTORIAL_STORAGE_KEY)
+      if (raw === 'skipped') return
+      const arr: string[] = raw ? JSON.parse(raw) : []
+      if (arr.includes(id)) return
+      setTutorialHint(TUTORIAL_HINTS[id])
+    } catch {
+      // ignore
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!isLocked && missionPhase === 'idle') return
+    if (missionSnapshot?.objective.type === 'defeat_enemies' || missionSnapshot?.objective.type === 'survive_encounter') {
+      tryShowTutorial('combat')
+    } else if (missionSnapshot?.objective.requireVehicle || interactionPrompt?.interactionType === 'vehicle_enter') {
+      tryShowTutorial('vehicle')
+    } else if (interactionPrompt?.active) {
+      tryShowTutorial('interact')
+    } else if (isLocked && missionPhase === 'idle') {
+      tryShowTutorial('movement')
+    }
+  }, [isLocked, missionPhase, missionSnapshot?.objective.id, interactionPrompt?.active, interactionPrompt?.interactionType, tryShowTutorial])
 
   const handleSelectCharacter = useCallback((id: CharacterId) => {
     setSelectedCharacter(id)
@@ -128,16 +298,114 @@ export const GameCanvas: React.FC = () => {
         objectives={objectives}
         interactionPrompt={interactionPrompt}
         dialogue={dialogue}
+        combatSnapshot={combatSnapshot}
+        missionSnapshot={missionSnapshot}
+        nextMainMission={engineRef.current?.missionController.getNextAvailableMainMission() ?? null}
+        saveData={saveData}
+        achievementToast={achievementToast}
+        damageFlash={damageFlash}
+        onOpenJournal={() => {
+          engineRef.current?.inputManager.exitPointerLock()
+          setShowJournal(true)
+        }}
       />
 
-      {/* Controls and Pause/Entry Overlay */}
-      <ControlsOverlay
-        isLocked={isLocked}
-        selectedCharacter={selectedCharacter}
-        onSelectCharacter={handleSelectCharacter}
-        onRequestLock={handleRequestLock}
-        onResetPosition={handleResetPosition}
+      {/* Persistent Step-by-Step Mission Guide HUD & Contextual Tutorial */}
+      <MissionGuideHUD
+        snapshot={missionSnapshot}
+        visible={guideVisible}
+        hasActivePrompt={Boolean(interactionPrompt?.active)}
+        onToggleVisible={() => {
+          setGuideVisible(prev => {
+            const next = !prev
+            userHidGuideRef.current = !next
+            return next
+          })
+        }}
+        tutorialHint={tutorialHint}
+        onDismissTutorial={() => tutorialHint && markTutorialSeen(tutorialHint.id)}
+        onSkipAllTutorials={() => markTutorialSeen('ALL')}
       />
+
+      {/* Mission Briefings, Puzzles, Story Choices, Results & Tactical Map */}
+      {engineRef.current && saveData && (
+        <MissionOverlay
+          phase={missionPhase}
+          activeMission={activeMission}
+          failureReason={failureReason}
+          rewardGranted={rewardGranted}
+          isReplay={isReplay}
+          snapshot={missionSnapshot}
+          saveData={saveData}
+          mainMissions={engineRef.current.missionController.getMainMissions()}
+          sideMissions={engineRef.current.missionController.getSideMissions()}
+          playerPosition={
+            playerStats
+              ? { x: playerStats.position.x, y: playerStats.position.y, z: playerStats.position.z }
+              : null
+          }
+          showJournal={showJournal}
+          puzzleOpen={puzzleOpen}
+          onOpenPuzzle={() => {
+            engineRef.current?.inputManager.exitPointerLock()
+            setPuzzleOpen(true)
+          }}
+          onClosePuzzle={() => {
+            setPuzzleOpen(false)
+            engineRef.current?.inputManager.requestPointerLock()
+          }}
+          onCloseJournal={() => setShowJournal(false)}
+          onAcceptBriefing={() => {
+            engineRef.current?.missionController.acceptBriefingAndStart()
+            engineRef.current?.inputManager.requestPointerLock()
+          }}
+          onCancelBriefing={() => {
+            engineRef.current?.missionController.cancelBriefing()
+            engineRef.current?.inputManager.requestPointerLock()
+          }}
+          onRetryCheckpoint={() => {
+            engineRef.current?.missionController.retryFromCheckpoint()
+            engineRef.current?.inputManager.requestPointerLock()
+          }}
+          onAbandonMission={() => {
+            engineRef.current?.missionController.abandonMission()
+            engineRef.current?.inputManager.requestPointerLock()
+          }}
+          onAcknowledgeEnd={() => {
+            engineRef.current?.missionController.acknowledgeCompletionOrFailure()
+            engineRef.current?.inputManager.requestPointerLock()
+          }}
+          onSubmitPuzzle={(correct: boolean) => engineRef.current?.missionController.submitPuzzleAnswer(correct)}
+          onSubmitChoice={(opt: MissionChoiceOption) => engineRef.current?.missionController.submitFinalChoice(opt)}
+          onReplayMission={(id: string) => engineRef.current?.missionController.replayMainMission(id)}
+          onResetSave={() => {
+            if (engineRef.current) {
+              const reset = engineRef.current.missionController.saveManager.reset()
+              setSaveData({ ...reset })
+              engineRef.current.missionController.refreshWorldStartTriggers()
+            }
+          }}
+        />
+      )}
+
+      {/* Controls and Pause/Entry Overlay */}
+      {missionPhase === 'idle' && !showJournal && (
+        <ControlsOverlay
+          isLocked={isLocked}
+          selectedCharacter={selectedCharacter}
+          onSelectCharacter={handleSelectCharacter}
+          onRequestLock={handleRequestLock}
+          onResetPosition={handleResetPosition}
+        />
+      )}
+
+      {/* Developer Performance Profiler Overlay (F3) */}
+      {showDevOverlay && (
+        <DeveloperOverlay
+          engine={engineRef.current}
+          onClose={() => setShowDevOverlay(false)}
+        />
+      )}
     </div>
   )
 }

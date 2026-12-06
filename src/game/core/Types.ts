@@ -14,6 +14,9 @@ export interface InputState {
   sprint: boolean
   interact: boolean
   handbrake: boolean
+  attack?: boolean
+  block?: boolean
+  dodge?: boolean
   movementX: number
   movementY: number
   scrollDelta: number

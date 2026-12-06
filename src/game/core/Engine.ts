@@ -1,3 +1,10 @@
+import { clampDelta } from './FrameTime'
+import { QualityManager, type QualitySettings } from '../performance/QualityManager'
+import { Profiler, type ProfilerSnapshot } from '../performance/Profiler'
+import { runBenchmark } from '../performance/Benchmark'
+
+/** Minimum distance (m) between any parked vehicle and an interior entrance. */
+export const DOOR_EXCLUSION_RADIUS = 5.0
 import * as THREE from 'three'
 import { CollisionSystem } from '../physics/CollisionSystem'
 import { MaterialFactory } from '../world/MaterialFactory'
@@ -14,6 +21,13 @@ import { InteriorManager } from '../interiors/InteriorManager'
 import { WorldInteractions } from '../interaction/WorldInteractions'
 import { MissionSystem } from '../systems/MissionSystem'
 import type { MissionEvents } from '../systems/MissionSystem'
+import { CombatManager } from '../combat/CombatManager'
+import { MissionController } from '../missions/MissionController'
+import { CHAPTER_1_MISSIONS } from '../missions/campaigns/Chapter1Missions'
+import { CHAPTER_2_MISSIONS } from '../missions/campaigns/Chapter2Missions'
+import { CHAPTER_3_MISSIONS } from '../missions/campaigns/Chapter3Missions'
+import { CHAPTER_4_MISSIONS } from '../missions/campaigns/Chapter4Missions'
+import { SIDE_MISSIONS, DYNAMIC_EVENTS } from '../missions/campaigns/SideMissionsAndEvents'
 import { EventEmitter } from './EventEmitter'
 import type { EngineStats, PlayerStats, InteractionPrompt, DialogueMessage } from './Types'
 
@@ -23,6 +37,8 @@ export type EngineEvents = MissionEvents & {
   pointerLockChange: boolean
   interactionPrompt: InteractionPrompt
   dialogue: DialogueMessage | null
+  profiler: ProfilerSnapshot
+  frame: number
 }
 
 export class Engine {
@@ -30,6 +46,8 @@ export class Engine {
   public readonly scene: THREE.Scene
   public readonly camera: THREE.PerspectiveCamera
   public readonly renderer: THREE.WebGLRenderer
+  public readonly qualityManager: QualityManager
+  public readonly profiler: Profiler
 
   public readonly events = new EventEmitter<EngineEvents>()
   public readonly characterId: CharacterId
@@ -47,6 +65,8 @@ export class Engine {
   public readonly interiorManager: InteriorManager
   public readonly worldInteractions: WorldInteractions
   public readonly missionSystem: MissionSystem
+  public readonly combatManager: CombatManager
+  public readonly missionController: MissionController
 
   private animationId = 0
   private isRunning = false
@@ -75,27 +95,35 @@ export class Engine {
     const height = Math.max(container.clientHeight, 1)
     this.camera = new THREE.PerspectiveCamera(65, width / height, 0.1, 400)
 
+    // Quality & Profiler Initialization
+    this.qualityManager = QualityManager.getInstance()
+    this.profiler = Profiler.getInstance()
+    const quality = this.qualityManager.getSettings()
+
     // 3. Renderer with Intel integrated graphics optimizations & high-quality PBR settings
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: quality.msaaEnabled,
       powerPreference: 'high-performance',
       precision: 'mediump',
     })
     this.renderer.setSize(width, height)
-    // Cap pixel ratio to 1.5 to protect Intel UHD/Iris Xe laptops
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
+    // Resolution scale applied to base devicePixelRatio (capped to protect integrated GPUs)
+    const basePixelRatio = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 1.5)
+    this.renderer.setPixelRatio(Math.max(0.5, Math.min(basePixelRatio * quality.resolutionScale, 2.0)))
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
-    this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.shadowMap.enabled = quality.shadowsEnabled
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.12
+    this.renderer.toneMappingExposure = 1.04
 
     container.appendChild(this.renderer.domElement)
 
     // 4. Core Systems & Seaview Town World Generation
     this.collisionSystem = new CollisionSystem()
     this.materials = new MaterialFactory()
-    this.skyAndLighting = new SkyAndLighting(this.scene)
+    this.skyAndLighting = new SkyAndLighting(this.scene, this.renderer)
+    this.skyAndLighting.dirLight.castShadow = quality.shadowsEnabled
+    this.skyAndLighting.dirLight.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize)
     this.seaviewTown = new SeaviewTown(this.scene, this.materials, this.collisionSystem)
 
     // 5. Player Entity & Controller
@@ -136,7 +164,8 @@ export class Engine {
     this.spawnVehicles()
 
     // 10. City-Wide Intelligent Pedestrian System
-    this.cityNPCManager = new CityNPCManager(this.collisionSystem, this.interactionManager)
+    this.cityNPCManager = new CityNPCManager(this.collisionSystem, this.interactionManager, this.characterId)
+    this.cityNPCManager.setDensity(quality.npcDensity)
     this.scene.add(this.cityNPCManager.group)
 
     this.cityNPCManager.events.on('dialogue', msg => {
@@ -150,6 +179,7 @@ export class Engine {
       this.materials
     )
     this.scene.add(this.interiorManager.group)
+    this.validateVehicleParking()
 
     this.interiorManager.events.on('dialogue', msg => {
       this.events.emit('dialogue', msg)
@@ -175,14 +205,57 @@ export class Engine {
       this.events.emit('dialogue', msg)
     })
 
-    // 13. Mission System
+    // 13. Mission & Combat Systems
     this.missionSystem = new MissionSystem(this.events as unknown as EventEmitter<MissionEvents>)
+    this.combatManager = new CombatManager(this.collisionSystem)
+    this.scene.add(this.combatManager.group)
 
-    // 14. Resize Handling
+    this.missionController = new MissionController(
+      this.interactionManager,
+      this.combatManager,
+      this.playerController,
+      this.vehicleManager
+    )
+    this.scene.add(this.missionController.worldMarkers.group)
+    this.missionController.registerContent(
+      [...CHAPTER_1_MISSIONS, ...CHAPTER_2_MISSIONS, ...CHAPTER_3_MISSIONS, ...CHAPTER_4_MISSIONS],
+      SIDE_MISSIONS,
+      DYNAMIC_EVENTS
+    )
+    this.missionController.events.on('dialogue', msg => {
+      this.events.emit('dialogue', msg)
+    })
+
+    // 14. Quality & Benchmark Setup
+    this.qualityManager.events.on('qualityChanged', (settings: QualitySettings) => {
+      this.applyQualitySettings(settings)
+    })
+
+    if (typeof window !== 'undefined') {
+      ; (window as unknown as { __CTC_BENCH__: typeof runBenchmark }).__CTC_BENCH__ = (opts?: any) => runBenchmark(this, opts)
+    }
+
+    // 15. Resize Handling
     this.setupResize()
 
-    // 15. Start Loop
+    // 16. Start Loop
     this.start()
+  }
+
+  /**
+   * No-parking rule: a drivable vehicle must never be parked within DOOR_EXCLUSION_RADIUS of an
+   * interior entrance (door prompt radius 2.2 + vehicle prompt radius 2.8), otherwise the vehicle
+   * prompt overlaps / steals the door prompt and its collider can block the doorway.
+   */
+  private validateVehicleParking(): void {
+    for (const cfg of this.interiorManager.getAllConfigs()) {
+      for (const v of this.vehicleManager.getAllVehicles()) {
+        const d = Math.hypot(v.position.x - cfg.exteriorDoorPos.x, v.position.z - cfg.exteriorDoorPos.z)
+        if (d < DOOR_EXCLUSION_RADIUS) {
+          console.error(`[parking] ${v.id} is ${d.toFixed(1)}m from the entrance of ${cfg.id} (min ${DOOR_EXCLUSION_RADIUS}m)`)
+        }
+      }
+    }
   }
 
   private spawnVehicles(): void {
@@ -234,7 +307,7 @@ export class Engine {
     this.vehicleManager.spawnVehicle(
       'scooter_market_pharmacy',
       'scooter',
-      new THREE.Vector3(27.5, 0, 38.5),
+      new THREE.Vector3(27.5, 0, 42.5),
       Math.PI * 0.25
     )
 
@@ -248,7 +321,7 @@ export class Engine {
     this.vehicleManager.spawnVehicle(
       'bicycle_market_kirana',
       'delivery_bicycle',
-      new THREE.Vector3(27.2, 0, 35.0),
+      new THREE.Vector3(33.2, 0, 35.0),
       Math.PI * 0.15
     )
     this.vehicleManager.spawnVehicle(
@@ -262,11 +335,7 @@ export class Engine {
   private setupResize(): void {
     const handleResize = () => {
       if (!this.container) return
-      const w = Math.max(this.container.clientWidth, 1)
-      const h = Math.max(this.container.clientHeight, 1)
-      this.camera.aspect = w / h
-      this.camera.updateProjectionMatrix()
-      this.renderer.setSize(w, h)
+      this.updateResolution()
     }
 
     this.boundOnResize = handleResize
@@ -281,20 +350,60 @@ export class Engine {
     }
   }
 
+  public applyQualitySettings(settings: QualitySettings): void {
+    if (!this.renderer) return
+
+    // 1. Resolution Scale
+    this.updateResolution(settings.resolutionScale)
+
+    // 2. Shadows Enabled
+    this.renderer.shadowMap.enabled = settings.shadowsEnabled
+    if (this.skyAndLighting?.dirLight) {
+      this.skyAndLighting.dirLight.castShadow = settings.shadowsEnabled
+      // 3. Shadow Map Resolution
+      this.skyAndLighting.dirLight.shadow.mapSize.set(settings.shadowMapSize, settings.shadowMapSize)
+      if (this.skyAndLighting.dirLight.shadow.map) {
+        this.skyAndLighting.dirLight.shadow.map.dispose()
+        this.skyAndLighting.dirLight.shadow.map = null as any
+        this.skyAndLighting.dirLight.shadow.needsUpdate = true
+      }
+    }
+
+    // 4. NPC Density
+    this.cityNPCManager.setDensity(settings.npcDensity)
+  }
+
+  public updateResolution(scale = this.qualityManager.getSettings().resolutionScale): void {
+    if (!this.container || !this.renderer) return
+    const w = Math.max(this.container.clientWidth, 1)
+    const h = Math.max(this.container.clientHeight, 1)
+    this.camera.aspect = w / h
+    this.camera.updateProjectionMatrix()
+    const baseRatio = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 1.5)
+    this.renderer.setPixelRatio(Math.max(0.5, Math.min(baseRatio * scale, 2.0)))
+    this.renderer.setSize(w, h)
+  }
+
   public start(): void {
     if (this.isRunning) return
     this.isRunning = true
-    this.lastTime = performance.now()
+    // lastTime is seeded from the first RAF callback timestamp (same clock as `now`),
+    // never from performance.now(), which can be later than the first RAF timestamp.
+    this.lastTime = -1
     this.lastFpsTime = performance.now()
 
     const tick = (now: number) => {
       if (!this.isRunning) return
       this.animationId = requestAnimationFrame(tick)
 
-      const rawDt = (now - this.lastTime) / 1000
+      if (this.lastTime < 0) { this.lastTime = now; this.lastFpsTime = now }
+      const rawFrameMs = now - this.lastTime
+      const rawDt = rawFrameMs / 1000
       this.lastTime = now
-      // Clamp delta time to maximum 0.05s to prevent physics explosions
-      const dt = Math.min(rawDt, 0.05)
+      this.profiler.recordFrame(rawFrameMs)
+      this.events.emit('frame', rawFrameMs)
+      // Clamp to [0, 0.05]s: no negative steps, no physics explosions
+      const dt = clampDelta(rawDt)
 
       // Calculate FPS and frame time
       this.frameCount++
@@ -336,6 +445,15 @@ export class Engine {
         // Player kinematics & simulation using camera's horizontal forward & right vectors
         playerStats = this.playerController.update(input, this.camera, dt)
         this.vehicleManager.update(dt, input, this.player, this.thirdPersonCamera)
+
+        // Combat inputs (on foot only)
+        this.combatManager.setBlocking(Boolean(input.block))
+        if (input.dodge) {
+          this.combatManager.triggerDodge(this.playerController, this.camera)
+        }
+        if (input.attack) {
+          this.combatManager.performMeleeAttack(this.player, this.playerController)
+        }
       }
 
       // Update camera follow to track player's new position
@@ -345,7 +463,7 @@ export class Engine {
       this.seaviewTown.update(dt, playerStats.position)
 
       // Update City-Wide NPC population and intelligent navigation
-      this.cityNPCManager.update(dt, playerStats.position)
+      this.cityNPCManager.update(dt, playerStats.position, this.camera)
 
       // Update Building Entrance & Interior System
       this.interiorManager.update(dt, playerStats.position, this.player, this.thirdPersonCamera)
@@ -353,12 +471,14 @@ export class Engine {
       // Update directional light & shadow coverage
       this.skyAndLighting.update(playerStats.position)
 
-      // Update missions / objectives
-      this.missionSystem.update(playerStats.position)
-
-      // Update interaction system with proximity detection, priority resolution, and KeyF interact input
+      // Update interaction system & mission controller with camera forward
       const camForward = new THREE.Vector3()
       this.thirdPersonCamera.getHorizontalForward(camForward)
+
+      // Update missions / objectives & combat
+      this.missionSystem.update(playerStats.position)
+      this.combatManager.update(dt, playerStats.position, this.camera)
+      this.missionController.update(dt, playerStats.position, camForward)
 
       this.interactionManager.update(playerStats.position, input.interact, this.player, {
         dt,
@@ -377,6 +497,7 @@ export class Engine {
       this.uiEmissionTimer += dt
       if (this.uiEmissionTimer >= 0.1) {
         this.uiEmissionTimer = 0
+        const snap = this.profiler.getSnapshot(this.renderer, this.scene)
         this.events.emit('stats', {
           fps: this.currentFps,
           frameTime: this.currentFrameTime,
@@ -385,6 +506,7 @@ export class Engine {
           entitiesCount: 1,
         })
         this.events.emit('playerStats', playerStats)
+        this.events.emit('profiler', snap)
       }
     }
 
@@ -413,6 +535,8 @@ export class Engine {
     }
 
     this.inputManager.dispose()
+    this.missionController.dispose()
+    this.combatManager.dispose()
     this.worldInteractions.dispose()
     this.interactionManager.dispose()
     this.vehicleManager.dispose()

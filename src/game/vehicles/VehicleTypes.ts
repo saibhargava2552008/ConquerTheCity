@@ -3,6 +3,25 @@ import type { AssetId } from '../world/AssetLoader'
 
 export type VehicleType = 'auto_rickshaw' | 'scooter' | 'delivery_bicycle'
 
+export type Vec3Tuple = readonly [number, number, number]
+
+/**
+ * Riding pose authored in the vehicle BODY frame (forward = -Z, up = +Y, right = +X, so the rider's
+ * LEFT side is -X and RIGHT side is +X; origin on the
+ * ground under the vehicle centre). Measured from the GLB meshes (seat top, footboard, grips, pedals).
+ */
+export interface RiderPose {
+  hips: Vec3Tuple // hip joint (pelvis) position
+  footL: Vec3Tuple // ankle target, left foot
+  footR: Vec3Tuple // ankle target, right foot
+  handL: Vec3Tuple // wrist target, left hand
+  handR: Vec3Tuple // wrist target, right hand
+  torsoLean: number // forward pitch of the spine in radians
+  kneeOut: number // sideways knee splay (0 = knees straight forward)
+  /** Bicycle crank: pedals orbit this centre (Y/Z in body frame) with this radius. */
+  pedal?: { centerY: number; centerZ: number; radius: number }
+}
+
 export interface VehicleHandlingConfig {
   type: VehicleType
   displayName: string
@@ -23,6 +42,10 @@ export interface VehicleHandlingConfig {
   halfLength: number
   height: number
   seatOffset: THREE.Vector3
+  /** GLB mount: yaw (radians) and offset so the model faces -Z and its wheels touch y=0. */
+  modelYaw: number
+  modelOffset: THREE.Vector3
+  riderPose: RiderPose
   exitOffset: THREE.Vector3
   hasReverse: boolean
   cameraDistance: number
@@ -47,9 +70,23 @@ export const VEHICLE_CONFIGS: Record<VehicleType, VehicleHandlingConfig> = {
     leanMultiplier: 0.04, // subtle body roll
     wheelRadius: 0.28,
     halfWidth: 0.70,
-    halfLength: 1.35,
+    halfLength: 1.45,
     height: 1.70,
     seatOffset: new THREE.Vector3(0, 0.48, -0.15),
+    // GLB faces +Z, is centred 0.98 m behind its origin and extends 0.89 m below it.
+    modelYaw: Math.PI,
+    modelOffset: new THREE.Vector3(0, 0.89, -0.98),
+    riderPose: {
+      // The GLB has no steering geometry: seat the driver on the front of the bench, directly behind
+      // the windshield, with feet down against the dash and hands on an imaginary bar at chest height.
+      hips: [0, 0.9, 0.2], // bench top 0.94 m, bench z -0.48..0.97
+      footL: [-0.2, 0.64, -0.45],
+      footR: [0.2, 0.64, -0.45],
+      handL: [-0.22, 1.22, -0.3],
+      handR: [0.22, 1.22, -0.3],
+      torsoLean: 0.18,
+      kneeOut: 0.25,
+    },
     exitOffset: new THREE.Vector3(-1.35, 0, -0.15),
     hasReverse: true,
     cameraDistance: 6.2,
@@ -75,6 +112,17 @@ export const VEHICLE_CONFIGS: Record<VehicleType, VehicleHandlingConfig> = {
     halfLength: 0.90,
     height: 1.15,
     seatOffset: new THREE.Vector3(0, 0.55, -0.10),
+    modelYaw: 0,
+    modelOffset: new THREE.Vector3(0, 0, 0),
+    riderPose: {
+      hips: [0, 0.86, 0.12], // seat top 0.74 m, seat z -0.05..0.6
+      footL: [-0.17, 0.31, -0.12], // footboard top ~0.22 m
+      footR: [0.17, 0.31, -0.12],
+      handL: [-0.27, 1.02, -0.42], // handlebar grips
+      handR: [0.27, 1.02, -0.42],
+      torsoLean: 0.36,
+      kneeOut: 0.2,
+    },
     exitOffset: new THREE.Vector3(-0.95, 0, -0.10),
     hasReverse: true,
     cameraDistance: 5.0,
@@ -100,6 +148,18 @@ export const VEHICLE_CONFIGS: Record<VehicleType, VehicleHandlingConfig> = {
     halfLength: 0.90,
     height: 1.10,
     seatOffset: new THREE.Vector3(0, 0.65, -0.15),
+    modelYaw: 0,
+    modelOffset: new THREE.Vector3(0, 0, 0),
+    riderPose: {
+      hips: [0, 0.93, 0.14], // saddle top 0.83 m
+      footL: [-0.1, 0.3, 0.12], // overwritten each frame by the pedal crank
+      footR: [0.1, 0.3, 0.12],
+      handL: [-0.24, 0.98, -0.45], // handlebar grips
+      handR: [0.24, 0.98, -0.45],
+      torsoLean: 0.62,
+      kneeOut: 0.05,
+      pedal: { centerY: 0.33, centerZ: 0.12, radius: 0.17 },
+    },
     exitOffset: new THREE.Vector3(-0.85, 0, -0.15),
     hasReverse: false,
     cameraDistance: 4.6,

@@ -10,23 +10,29 @@ export class SkyAndLighting {
   public hemiLight: THREE.HemisphereLight
   private scene: THREE.Scene
   private skyDome: THREE.Mesh | null = null
+  private envRenderTarget: THREE.WebGLRenderTarget | null = null
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, renderer?: THREE.WebGLRenderer) {
     this.scene = scene
 
     // 1. Procedural Realistic Atmosphere & Coastal Sky Dome
     this.buildSkyDome()
 
+    // 1b. Lightweight Coastal IBL via PMREMGenerator (baked once at startup, zero per-frame cost)
+    if (renderer) {
+      this.buildCoastalEnvironment(renderer)
+    }
+
     // 2. Soft Maritime Atmospheric Depth Fog (blends terrain into horizon sky)
     scene.fog = new THREE.FogExp2(0xc5d8d1, 0.0038)
 
     // 3. Hemisphere Ambient Lighting (Rich tropical sky above, warm sand/stone bounce below)
-    this.hemiLight = new THREE.HemisphereLight(0x90caf9, 0xd7ccc8, 0.85)
+    this.hemiLight = new THREE.HemisphereLight(0x90caf9, 0xd7ccc8, 0.72)
     this.hemiLight.position.set(0, 80, 0)
     scene.add(this.hemiLight)
 
     // 4. Directional Sunlight (Warm coastal afternoon sun with cinematic soft shadows)
-    this.dirLight = new THREE.DirectionalLight(0xfff6e5, 2.4)
+    this.dirLight = new THREE.DirectionalLight(0xfff6e5, 2.25)
     this.dirLight.position.set(50, 75, 40)
     this.dirLight.castShadow = true
 
@@ -47,6 +53,60 @@ export class SkyAndLighting {
 
     scene.add(this.dirLight)
     scene.add(this.dirLight.target)
+  }
+
+  private buildCoastalEnvironment(renderer: THREE.WebGLRenderer): void {
+    const pmrem = new THREE.PMREMGenerator(renderer)
+    pmrem.compileEquirectangularShader()
+
+    const envScene = new THREE.Scene()
+    const envGeo = new THREE.SphereGeometry(20, 24, 12)
+    const envMat = new THREE.ShaderMaterial({
+      uniforms: {
+        topColor: { value: new THREE.Color(0x1e88e5) },
+        horizonColor: { value: new THREE.Color(0xcde2dd) },
+        groundColor: { value: new THREE.Color(0xb8a48c) },
+        sunColor: { value: new THREE.Color(0xfff4d6) },
+        sunDirection: { value: new THREE.Vector3(50, 75, 40).normalize() },
+      },
+      vertexShader: `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 horizonColor;
+        uniform vec3 groundColor;
+        uniform vec3 sunColor;
+        uniform vec3 sunDirection;
+        varying vec3 vDir;
+        void main() {
+          float h = vDir.y;
+          vec3 col = h > 0.0
+            ? mix(horizonColor, topColor, pow(max(h, 0.0), 0.65))
+            : mix(horizonColor, groundColor, clamp(-h * 3.0, 0.0, 1.0));
+          float sunCos = max(dot(normalize(vDir), sunDirection), 0.0);
+          col += sunColor * (pow(sunCos, 48.0) * 1.4 + pow(sunCos, 6.0) * 0.25);
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+      side: THREE.BackSide,
+      depthWrite: false,
+    })
+
+    const envMesh = new THREE.Mesh(envGeo, envMat)
+    envScene.add(envMesh)
+
+    this.envRenderTarget = pmrem.fromScene(envScene, 0.04)
+    this.scene.environment = this.envRenderTarget.texture
+    this.scene.environmentIntensity = 0.55
+
+    envGeo.dispose()
+    envMat.dispose()
+    pmrem.dispose()
   }
 
   private buildSkyDome(): void {
@@ -128,6 +188,13 @@ export class SkyAndLighting {
         this.skyDome.material.dispose()
       }
       this.skyDome = null
+    }
+    if (this.envRenderTarget) {
+      if (this.scene.environment === this.envRenderTarget.texture) {
+        this.scene.environment = null
+      }
+      this.envRenderTarget.dispose()
+      this.envRenderTarget = null
     }
     this.dirLight.dispose()
     this.hemiLight.dispose()

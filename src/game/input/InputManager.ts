@@ -11,6 +11,9 @@ export class InputManager {
     sprint: false,
     interact: false,
     handbrake: false,
+    attack: false,
+    block: false,
+    dodge: false,
     movementX: 0,
     movementY: 0,
     scrollDelta: 0,
@@ -18,6 +21,9 @@ export class InputManager {
 
   private isLocked = false
   private onLockStateChange?: (locked: boolean) => void
+  private isInteractKeyDown = false
+  private isAttackKeyDown = false
+  private isDodgeKeyDown = false
 
   private boundOnKeyDown: (e: KeyboardEvent) => void
   private boundOnKeyUp: (e: KeyboardEvent) => void
@@ -26,6 +32,8 @@ export class InputManager {
   private boundOnPointerLockChange: () => void
   private boundOnPointerLockError: (e: Event) => void
   private boundOnClick: () => void
+  private boundOnMouseDown: (e: MouseEvent) => void
+  private boundOnMouseUp: (e: MouseEvent) => void
   private boundOnBlur: () => void
   private boundOnVisibilityChange: () => void
 
@@ -40,6 +48,8 @@ export class InputManager {
     this.boundOnPointerLockChange = this.onPointerLockChange.bind(this)
     this.boundOnPointerLockError = this.onPointerLockError.bind(this)
     this.boundOnClick = this.onClick.bind(this)
+    this.boundOnMouseDown = this.onMouseDown.bind(this)
+    this.boundOnMouseUp = this.onMouseUp.bind(this)
     this.boundOnBlur = this.onBlur.bind(this)
     this.boundOnVisibilityChange = this.onVisibilityChange.bind(this)
 
@@ -51,6 +61,8 @@ export class InputManager {
       window.addEventListener('keydown', this.boundOnKeyDown)
       window.addEventListener('keyup', this.boundOnKeyUp)
       window.addEventListener('mousemove', this.boundOnMouseMove)
+      window.addEventListener('mousedown', this.boundOnMouseDown)
+      window.addEventListener('mouseup', this.boundOnMouseUp)
       window.addEventListener('wheel', this.boundOnWheel, { passive: true })
       window.addEventListener('blur', this.boundOnBlur)
     }
@@ -75,6 +87,12 @@ export class InputManager {
     this.state.sprint = false
     this.state.interact = false
     this.state.handbrake = false
+    this.state.attack = false
+    this.state.block = false
+    this.state.dodge = false
+    this.isInteractKeyDown = false
+    this.isAttackKeyDown = false
+    this.isDodgeKeyDown = false
     this.state.movementX = 0
     this.state.movementY = 0
     this.state.scrollDelta = 0
@@ -157,11 +175,29 @@ export class InputManager {
         e.preventDefault()
         break
       case 'KeyF':
-        this.state.interact = true
+        if (!e.repeat && !this.isInteractKeyDown) {
+          this.state.interact = true
+          this.isInteractKeyDown = true
+        }
         break
       case 'ShiftLeft':
       case 'ShiftRight':
         this.state.sprint = true
+        break
+      case 'KeyG':
+        if (!e.repeat && !this.isAttackKeyDown) {
+          this.state.attack = true
+          this.isAttackKeyDown = true
+        }
+        break
+      case 'KeyB':
+        this.state.block = true
+        break
+      case 'KeyQ':
+        if (!e.repeat && !this.isDodgeKeyDown) {
+          this.state.dodge = true
+          this.isDodgeKeyDown = true
+        }
         break
     }
   }
@@ -190,11 +226,38 @@ export class InputManager {
         break
       case 'KeyF':
         this.state.interact = false
+        this.isInteractKeyDown = false
         break
       case 'ShiftLeft':
       case 'ShiftRight':
         this.state.sprint = false
         break
+      case 'KeyG':
+        this.state.attack = false
+        this.isAttackKeyDown = false
+        break
+      case 'KeyB':
+        this.state.block = false
+        break
+      case 'KeyQ':
+        this.state.dodge = false
+        this.isDodgeKeyDown = false
+        break
+    }
+  }
+
+  private onMouseDown(e: MouseEvent): void {
+    if (!this.isLocked) return
+    if (e.button === 0) {
+      this.state.attack = true
+    } else if (e.button === 2) {
+      this.state.block = true
+    }
+  }
+
+  private onMouseUp(e: MouseEvent): void {
+    if (e.button === 2) {
+      this.state.block = false
     }
   }
 
@@ -224,13 +287,18 @@ export class InputManager {
       sprint: this.state.sprint,
       interact: this.state.interact,
       handbrake: this.state.handbrake,
+      attack: this.state.attack,
+      block: this.state.block,
+      dodge: this.state.dodge,
       movementX: this.state.movementX,
       movementY: this.state.movementY,
       scrollDelta: this.state.scrollDelta,
     }
 
-    // Single-pulse interact: consume interact keypress so it triggers once per press
+    // Single-pulse interact / attack / dodge
     this.state.interact = false
+    this.state.attack = false
+    this.state.dodge = false
 
     // Reset accumulated mouse/scroll deltas
     this.state.movementX = 0
@@ -249,6 +317,8 @@ export class InputManager {
       window.removeEventListener('keydown', this.boundOnKeyDown)
       window.removeEventListener('keyup', this.boundOnKeyUp)
       window.removeEventListener('mousemove', this.boundOnMouseMove)
+      window.removeEventListener('mousedown', this.boundOnMouseDown)
+      window.removeEventListener('mouseup', this.boundOnMouseUp)
       window.removeEventListener('wheel', this.boundOnWheel)
       window.removeEventListener('blur', this.boundOnBlur)
     }

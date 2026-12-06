@@ -1,0 +1,216 @@
+import type { DynamicEventDefinition, SideMissionDefinition } from '../MissionTypes'
+
+export const SIDE_MISSIONS: SideMissionDefinition[] = [
+  {
+    id: 'side_tc_delivery',
+    district: 'town_centre',
+    title: 'Express Plaza Delivery',
+    activityType: 'Timed Delivery',
+    briefing: 'Deliver urgent port clearance papers from Town Centre Plaza to Market Street within 45 seconds.',
+    giverName: 'Town Courier Dev',
+    startPosition: { x: 6.0, y: 0.35, z: 12.0 },
+    objectives: [
+      {
+        id: 'side_tc_del_1',
+        type: 'timed_challenge',
+        title: 'Reach Market Street Entrance before time runs out',
+        description: 'Use a vehicle or sprint east to Bazaar Street.',
+        targetPosition: { x: 30.0, y: 0.35, z: 34.0 },
+        radius: 5.5,
+        timeLimitSeconds: 45,
+      },
+    ],
+    rewards: { xp: 140, money: 250, reputation: 15 },
+  },
+  {
+    id: 'side_beach_treasure',
+    district: 'beach_promenade',
+    title: 'Golden Sands Treasure Hunt',
+    activityType: 'Treasure Hunt',
+    briefing: 'Old fisherman Gopal remembers 3 washed-up brass compasses buried along Golden Sands Beach.',
+    giverName: 'Old Gopal',
+    startPosition: { x: -22.0, y: 0.35, z: -12.0 },
+    objectives: [
+      {
+        id: 'side_beach_tr_1',
+        type: 'collect_item',
+        title: 'Recover 3 Washed-Up Brass Relics',
+        description: 'Search along the sandy shoreline.',
+        items: [
+          { id: 'relic_1', label: 'Brass Compass', position: { x: -34.0, y: 0.35, z: -18.0 } },
+          { id: 'relic_2', label: 'Barnacle Spyglass', position: { x: -36.0, y: 0.35, z: 4.0 } },
+          { id: 'relic_3', label: 'Merchant Seal Ring', position: { x: -34.0, y: 0.35, z: 22.0 } },
+        ],
+      },
+    ],
+    rewards: { xp: 150, money: 320, reputation: 15 },
+  },
+  {
+    id: 'side_harbour_salvage',
+    district: 'fishing_harbour',
+    title: 'Harbour Cargo Recovery',
+    activityType: 'Cargo Recovery',
+    briefing: 'Recover two spilled spice crates from the wharf before the tide takes them.',
+    giverName: 'Dockhand Raju',
+    startPosition: { x: -36.0, y: 0.4, z: 68.0 },
+    objectives: [
+      {
+        id: 'side_harb_1',
+        type: 'collect_item',
+        title: 'Recover 2 Spilled Spice Crates',
+        description: 'Collect the crates near the harbour docks.',
+        items: [
+          { id: 'salv_1', label: 'Pepper Crate', position: { x: -40.0, y: 0.4, z: 74.0 } },
+          { id: 'salv_2', label: 'Cardamom Crate', position: { x: -36.0, y: 0.4, z: 86.0 } },
+        ],
+      },
+    ],
+    rewards: { xp: 150, money: 300, reputation: 15 },
+  },
+  {
+    id: 'side_market_protect',
+    district: 'market_district',
+    title: 'Bazaar Extortion Bust',
+    activityType: 'Citizen Protection',
+    briefing: 'Two street thugs are shaking down the spice vendors on Bazaar Street. Drive them off!',
+    giverName: 'Vendor Sunita',
+    startPosition: { x: 36.0, y: 0.35, z: 52.0 },
+    objectives: [
+      {
+        id: 'side_mkt_1',
+        type: 'defeat_enemies',
+        title: 'Defeat the Market Extortionists',
+        description: 'Protect Bazaar Street vendors.',
+        enemies: [
+          { id: 'ext_1', archetype: 'basic', name: 'Bazaar Thug', position: { x: 40.0, y: 0.35, z: 46.0 } },
+          { id: 'ext_2', archetype: 'fast', name: 'Pickpocket', position: { x: 34.0, y: 0.35, z: 44.0 } },
+        ],
+      },
+    ],
+    rewards: { xp: 180, money: 350, reputation: 20 },
+  },
+  {
+    id: 'side_residential_search',
+    district: 'residential_district',
+    title: 'Missing Neighbour Search',
+    activityType: 'Missing-Person Search',
+    briefing: 'An elderly resident wandered off near the northern villas. Find her and bring her back safely.',
+    giverName: 'Neighbour Asha',
+    startPosition: { x: 34.0, y: 0.35, z: -42.0 },
+    objectives: [
+      {
+        id: 'side_res_1',
+        type: 'protect_npc',
+        title: 'Escort Elderly Resident back to Villa Gulmohar',
+        description: 'Guide her safely back to the residential avenue.',
+        npc: {
+          id: 'ally_elder',
+          name: 'Mrs. D’Souza',
+          role: 'Resident',
+          archetypeId: 'npc_fisherwoman',
+          position: { x: 48.0, y: 0.35, z: -56.0 },
+          maxHp: 100,
+          followPlayer: true,
+          destination: { x: 34.0, y: 0.35, z: -42.0 },
+          destinationRadius: 5.5,
+        },
+      },
+    ],
+    rewards: { xp: 160, money: 300, reputation: 25 },
+  },
+  {
+    id: 'side_countryside_survival',
+    district: 'countryside_edge',
+    title: 'Highway Outpost Survival',
+    activityType: 'Survival Challenge',
+    briefing: 'Bandits have been probing the Countryside Edge bunker. Hold the line for 25 seconds!',
+    giverName: 'Ranger Arjun',
+    startPosition: { x: 86.0, y: 0.35, z: 8.0 },
+    objectives: [
+      {
+        id: 'side_cnt_1',
+        type: 'survive_encounter',
+        title: 'Survive Highway Bandits (25s)',
+        description: 'Defeat or outlast the bandits near the outpost.',
+        durationSeconds: 25,
+        enemies: [
+          { id: 'bnd_1', archetype: 'basic', name: 'Highway Bandit', position: { x: 92.0, y: 0.35, z: 2.0 } },
+          { id: 'bnd_2', archetype: 'fast', name: 'Road Raider', position: { x: 94.0, y: 0.35, z: 12.0 } },
+        ],
+      },
+    ],
+    rewards: { xp: 210, money: 420, reputation: 25 },
+  },
+]
+
+export const DYNAMIC_EVENTS: DynamicEventDefinition[] = [
+  {
+    id: 'ev_citizen_help',
+    district: 'town_centre',
+    title: 'Citizen Mugging in Town Centre',
+    description: 'A pedestrian is being cornered near the plaza!',
+    triggerPosition: { x: -8.0, y: 0.35, z: 18.0 },
+    objectives: [
+      {
+        id: 'ev_ch_1',
+        type: 'defeat_enemies',
+        title: 'Stop the Street Mugger',
+        description: 'Defeat the attacker.',
+        enemies: [{ id: 'ev_mug_1', archetype: 'basic', name: 'Street Mugger', position: { x: -10.0, y: 0.35, z: 20.0 } }],
+      },
+    ],
+    rewards: { xp: 90, money: 150, reputation: 10 },
+  },
+  {
+    id: 'ev_beach_rescue',
+    district: 'beach_promenade',
+    title: 'Beach Rescue Alert',
+    description: 'A tourist dropped their medical kit near the surf!',
+    triggerPosition: { x: -28.0, y: 0.35, z: 12.0 },
+    objectives: [
+      {
+        id: 'ev_br_1',
+        type: 'collect_item',
+        title: 'Retrieve the Lost Medical Kit',
+        description: 'Grab the kit from the shoreline.',
+        items: [{ id: 'ev_medkit', label: 'Waterproof Medical Kit', position: { x: -37.0, y: 0.35, z: 14.0 } }],
+      },
+    ],
+    rewards: { xp: 85, money: 120, reputation: 12 },
+  },
+  {
+    id: 'ev_suspicious_vehicle',
+    district: 'market_district',
+    title: 'Suspicious Syndicate Drop',
+    description: 'A courier left an unmarked parcel near Bazaar Street!',
+    triggerPosition: { x: 26.0, y: 0.35, z: 32.0 },
+    objectives: [
+      {
+        id: 'ev_sv_1',
+        type: 'defeat_enemies',
+        title: 'Intercept the Courier Guard',
+        description: 'Defeat the syndicate lookout.',
+        enemies: [{ id: 'ev_cour_1', archetype: 'fast', name: 'Syndicate Courier', position: { x: 28.0, y: 0.35, z: 36.0 } }],
+      },
+    ],
+    rewards: { xp: 110, money: 180, reputation: 12 },
+  },
+  {
+    id: 'ev_harbour_breakdown',
+    district: 'fishing_harbour',
+    title: 'Harbour Supply Breakdown',
+    description: 'A dockhand needs a spare engine fuse from the pier.',
+    triggerPosition: { x: -18.0, y: 0.4, z: 54.0 },
+    objectives: [
+      {
+        id: 'ev_hb_1',
+        type: 'interact_object',
+        title: 'Deliver Fuse to Stalled Dock Cart',
+        description: 'Inspect and repair the stalled cart.',
+        targetPosition: { x: -24.0, y: 0.4, z: 60.0 },
+        radius: 3.0,
+      },
+    ],
+    rewards: { xp: 80, money: 140, reputation: 10 },
+  },
+]
