@@ -99,10 +99,18 @@ export const SIDE_MISSIONS: SideMissionDefinition[] = [
     startPosition: { x: 34.0, y: 0.35, z: -42.0 },
     objectives: [
       {
+        id: 'side_res_find',
+        type: 'reach_location',
+        title: 'Search near the northern villas for Mrs. D’Souza',
+        description: 'Travel to the northern villa courtyard where Mrs. D’Souza was last seen.',
+        targetPosition: { x: 48.0, y: 0.35, z: -56.0 },
+        radius: 4.5,
+      },
+      {
         id: 'side_res_1',
         type: 'protect_npc',
         title: 'Escort Elderly Resident back to Villa Gulmohar',
-        description: 'Guide her safely back to the residential avenue.',
+        description: 'Guide her safely back to Neighbour Asha on the residential avenue.',
         npc: {
           id: 'ally_elder',
           name: 'Mrs. D’Souza',
@@ -112,7 +120,7 @@ export const SIDE_MISSIONS: SideMissionDefinition[] = [
           maxHp: 100,
           followPlayer: true,
           destination: { x: 34.0, y: 0.35, z: -42.0 },
-          destinationRadius: 5.5,
+          destinationRadius: 4.5,
         },
       },
     ],

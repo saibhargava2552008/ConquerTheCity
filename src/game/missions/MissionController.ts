@@ -306,6 +306,9 @@ export class MissionController {
     this.cleanupActiveEntities()
     this.phase = 'idle'
     this.activeEntry = null
+    if (this.combatManager.getHp() <= 0) {
+      this.combatManager.resetPlayerHealth()
+    }
     this.events.emit('objectiveSnapshot', null)
     this.events.emit('missionPhaseChanged', { phase: 'idle', mission: null })
     this.refreshWorldStartTriggers()
@@ -508,8 +511,8 @@ export class MissionController {
         this.unlockAchievement('ach_side_helper')
       }
     } else {
-      this.saveManager.grantDynamicEventReward(def.rewards)
-      rewardGranted = true
+      rewardGranted = this.saveManager.grantDynamicEventReward(def.id, def.rewards)
+      isReplay = !rewardGranted
       if (this.saveManager.getData().completedEventsCount >= 2) {
         this.unlockAchievement('ach_event_responder')
       }

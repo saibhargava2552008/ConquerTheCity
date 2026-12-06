@@ -165,6 +165,7 @@ export const GameCanvas: React.FC = () => {
         setShowJournal(prev => {
           const next = !prev
           if (next) engine.inputManager.exitPointerLock()
+          else engine.inputManager.requestPointerLock()
           return next
         })
       }
@@ -249,6 +250,18 @@ export const GameCanvas: React.FC = () => {
       // ignore
     }
   }, [])
+
+  useEffect(() => {
+    const shouldPause =
+      !isLocked ||
+      showJournal ||
+      puzzleOpen ||
+      missionPhase === 'briefing' ||
+      missionPhase === 'choice' ||
+      missionPhase === 'completed' ||
+      missionPhase === 'failed'
+    engineRef.current?.setPaused(shouldPause)
+  }, [isLocked, showJournal, puzzleOpen, missionPhase])
 
   useEffect(() => {
     if (!isLocked && missionPhase === 'idle') return
@@ -354,7 +367,10 @@ export const GameCanvas: React.FC = () => {
             setPuzzleOpen(false)
             engineRef.current?.inputManager.requestPointerLock()
           }}
-          onCloseJournal={() => setShowJournal(false)}
+          onCloseJournal={() => {
+            setShowJournal(false)
+            engineRef.current?.inputManager.requestPointerLock()
+          }}
           onAcceptBriefing={() => {
             engineRef.current?.missionController.acceptBriefingAndStart()
             engineRef.current?.inputManager.requestPointerLock()

@@ -11,6 +11,7 @@ export function createDefaultSaveData(): SaveDataV1 {
     completedSideMissions: [],
     claimedSideRewards: [],
     completedEventsCount: 0,
+    claimedEventRewards: [],
     xp: 0,
     money: 250,
     reputation: 0,
@@ -52,6 +53,7 @@ export class SaveManager {
         claimedMainRewards: Array.isArray(parsed.claimedMainRewards) ? parsed.claimedMainRewards : [],
         completedSideMissions: Array.isArray(parsed.completedSideMissions) ? parsed.completedSideMissions : [],
         claimedSideRewards: Array.isArray(parsed.claimedSideRewards) ? parsed.claimedSideRewards : [],
+        claimedEventRewards: Array.isArray(parsed.claimedEventRewards) ? parsed.claimedEventRewards : [],
         unlockedAchievements: Array.isArray(parsed.unlockedAchievements) ? parsed.unlockedAchievements : [],
         unlockedLoreClues: Array.isArray(parsed.unlockedLoreClues) ? parsed.unlockedLoreClues : [],
         unlockables: Array.isArray(parsed.unlockables) ? parsed.unlockables : [],
@@ -143,12 +145,24 @@ export class SaveManager {
     return rewardGranted
   }
 
-  public grantDynamicEventReward(reward: { xp: number; money: number; reputation: number }): void {
+  public grantDynamicEventReward(
+    eventId: string,
+    reward: { xp: number; money: number; reputation: number }
+  ): boolean {
     this.data.completedEventsCount += 1
-    this.data.xp += reward.xp
-    this.data.money += reward.money
-    this.data.reputation += reward.reputation
+    if (!this.data.claimedEventRewards) {
+      this.data.claimedEventRewards = []
+    }
+    let rewardGranted = false
+    if (!this.data.claimedEventRewards.includes(eventId)) {
+      this.data.claimedEventRewards.push(eventId)
+      this.data.xp += reward.xp
+      this.data.money += reward.money
+      this.data.reputation += reward.reputation
+      rewardGranted = true
+    }
     this.save()
+    return rewardGranted
   }
 
   public unlockAchievement(achievementId: string): boolean {

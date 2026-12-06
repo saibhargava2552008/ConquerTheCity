@@ -208,6 +208,7 @@ export interface SaveDataV1 {
   completedSideMissions: string[]
   claimedSideRewards: string[]
   completedEventsCount: number
+  claimedEventRewards?: string[]
   xp: number
   money: number
   reputation: number
