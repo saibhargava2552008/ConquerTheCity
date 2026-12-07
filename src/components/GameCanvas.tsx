@@ -22,6 +22,7 @@ import { FeedbackModal } from './FeedbackModal'
 import { WelcomeAccountScreen } from './WelcomeAccountScreen'
 import { SettingsModal } from './SettingsModal'
 import { TouchControls } from './TouchControls'
+import { RotateDeviceOverlay } from './RotateDeviceOverlay'
 import { TUTORIAL_HINTS, type TutorialHint } from '../game/missions/MissionGuidance'
 import { subscribeToAuthState, type AuthUserSummary } from '../services/authService'
 import { isTextEntryActive, isTouchPrimaryDevice } from '../game/input/InputManager'
@@ -71,6 +72,10 @@ export const GameCanvas: React.FC = () => {
   const [showFeedbackModal, setShowFeedbackModal] = useState(false)
   const [showSettingsModal, setShowSettingsModal] = useState(false)
   const [isTouchDevice, setIsTouchDevice] = useState(() => isTouchPrimaryDevice())
+  const [isMobilePortrait, setIsMobilePortrait] = useState(() => {
+    if (typeof window === 'undefined') return false
+    return isTouchPrimaryDevice() && window.innerHeight > window.innerWidth && Math.min(window.innerWidth, window.innerHeight) <= 600
+  })
   const textModalOpenRef = useRef(false)
   const [completionFeedbackMissionId, setCompletionFeedbackMissionId] = useState<string | null>(null)
   const promptedFeedbackLevelsRef = useRef<Set<string>>(
@@ -305,31 +310,49 @@ export const GameCanvas: React.FC = () => {
   }, [])
 
   useEffect(() => {
-    const updateTouch = () => {
+    const computeOrientation = (touchActive: boolean) => {
+      const portraitPhone =
+        touchActive &&
+        window.innerHeight > window.innerWidth &&
+        Math.min(window.innerWidth, window.innerHeight) <= 600
+      setIsMobilePortrait(portraitPhone)
+    }
+
+    computeOrientation(isTouchDevice)
+
+    const updateTouchAndOrientation = () => {
+      const touchNow = isTouchDevice || isTouchPrimaryDevice()
       if (isTouchPrimaryDevice()) {
         setIsTouchDevice(true)
         engineRef.current?.inputManager.setTouchInputMode(true)
       }
+      computeOrientation(touchNow)
     }
     const handlePointerDown = (e: PointerEvent) => {
       if (e.pointerType === 'touch') {
         setIsTouchDevice(true)
         engineRef.current?.inputManager.setTouchInputMode(true)
+        computeOrientation(true)
       }
     }
     const handleTouchStart = () => {
       setIsTouchDevice(true)
       engineRef.current?.inputManager.setTouchInputMode(true)
+      computeOrientation(true)
     }
-    window.addEventListener('resize', updateTouch)
+    window.addEventListener('resize', updateTouchAndOrientation)
+    window.addEventListener('orientationchange', updateTouchAndOrientation)
+    window.visualViewport?.addEventListener('resize', updateTouchAndOrientation)
     window.addEventListener('pointerdown', handlePointerDown, { passive: true })
     window.addEventListener('touchstart', handleTouchStart, { passive: true })
     return () => {
-      window.removeEventListener('resize', updateTouch)
+      window.removeEventListener('resize', updateTouchAndOrientation)
+      window.removeEventListener('orientationchange', updateTouchAndOrientation)
+      window.visualViewport?.removeEventListener('resize', updateTouchAndOrientation)
       window.removeEventListener('pointerdown', handlePointerDown)
       window.removeEventListener('touchstart', handleTouchStart)
     }
-  }, [])
+  }, [isTouchDevice])
 
   useEffect(() => {
     const textModalOpen = showAuthModal || showFeedbackModal
@@ -339,6 +362,7 @@ export const GameCanvas: React.FC = () => {
 
   useEffect(() => {
     const shouldPause =
+      isMobilePortrait ||
       !hasCompletedAccountGate ||
       !isLocked ||
       showJournal ||
@@ -351,7 +375,7 @@ export const GameCanvas: React.FC = () => {
       missionPhase === 'completed' ||
       missionPhase === 'failed'
     engineRef.current?.setPaused(shouldPause)
-  }, [hasCompletedAccountGate, isLocked, showJournal, puzzleOpen, showAuthModal, showFeedbackModal, showSettingsModal, missionPhase])
+  }, [isMobilePortrait, hasCompletedAccountGate, isLocked, showJournal, puzzleOpen, showAuthModal, showFeedbackModal, showSettingsModal, missionPhase])
 
   useEffect(() => {
     if (!isLocked && missionPhase === 'idle') return
@@ -564,6 +588,7 @@ export const GameCanvas: React.FC = () => {
       {/* Mobile / Tablet Touch Controls */}
       <TouchControls
         visible={
+          !isMobilePortrait &&
           isTouchDevice &&
           isLocked &&
           hasCompletedAccountGate &&
@@ -579,6 +604,9 @@ export const GameCanvas: React.FC = () => {
         onPause={() => engineRef.current?.inputManager.exitPointerLock()}
         onInteractGesture={() => engineRef.current?.player.triggerHandInteraction()}
       />
+
+      {/* Mobile Portrait Rotate-Device Prompt */}
+      {isMobilePortrait && <RotateDeviceOverlay />}
 
       {/* Settings & Optional Firebase Auth / Feedback Modals */}
       <SettingsModal

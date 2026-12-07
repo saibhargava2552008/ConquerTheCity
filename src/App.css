@@ -1523,70 +1523,141 @@
   }
 }
 
-/* Mobile Portrait (360px-480px): Vertical Layout with Centered 16:9 Gameplay Viewport */
-@media (max-width: 600px) and (orientation: portrait) {
-  .game-wrapper {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: flex-start;
-    background: radial-gradient(circle at 50% 35%, #111c2d 0%, #070b14 75%);
+/* Mobile Landscape (800x360, 844x390, 932x430): Full-Screen 16:9 with Non-Overlapping Compact HUD */
+@media (max-height: 520px) and (orientation: landscape) {
+  .controls-hint-bar,
+  .hud-coords,
+  .hud-mission,
+  .perf-subtext,
+  .hp-controls-hint {
+    display: none;
   }
 
-  .canvas-container {
+  .hud-root {
+    padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+
+  .hud-panel {
+    padding: 4px 8px;
+    align-self: start;
+  }
+
+  .fps-value {
+    font-size: 16px;
+  }
+
+  .hud-status {
+    min-width: 0;
+    max-width: 195px;
+    padding: 4px 10px;
+  }
+
+  .speed-val {
+    font-size: 14px;
+  }
+
+  .hud-mobile-quick-bar {
+    grid-column: 3;
+    grid-row: 1;
     position: relative;
-    top: auto;
-    left: auto;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 16 / 9;
-    flex-shrink: 0;
-    margin-top: max(134px, calc(env(safe-area-inset-top) + 126px));
-    border-top: 1px solid rgba(0, 245, 212, 0.28);
-    border-bottom: 1px solid rgba(0, 245, 212, 0.28);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+    z-index: 26;
+    display: flex;
+    flex-direction: row;
+    gap: 6px;
+    align-items: center;
+    align-self: start;
+    pointer-events: auto;
   }
 
-  .reticle {
-    top: calc(max(134px, env(safe-area-inset-top) + 126px) + 28.125vw);
+  .hud-mobile-quick-btn {
+    background: rgba(13, 17, 23, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #e2e8f0;
+    border-radius: 6px;
+    padding: 4px 9px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 28px;
   }
 
-  .interaction-prompt-banner {
-    top: calc(max(134px, env(safe-area-inset-top) + 126px) + 56.25vw + 10px);
+  .touch-pause-btn {
+    top: max(40px, calc(env(safe-area-inset-top) + 34px));
+    left: max(10px, env(safe-area-inset-left));
+    right: auto;
     bottom: auto;
+    transform: none;
+    padding: 4px 10px;
+    font-size: 11px;
   }
 
   .mission-guide-panel,
   .mission-guide-toggle {
-    top: calc(max(134px, env(safe-area-inset-top) + 126px) + 56.25vw + 12px);
-    left: 10px;
-    right: 10px;
-    width: auto;
-    max-height: 155px;
+    top: 70px;
+    left: max(10px, env(safe-area-inset-left));
+    width: min(230px, 31vw);
+    max-height: calc(100dvh - 188px);
+    overflow-y: auto;
+    padding: 6px 8px;
   }
 
   .tutorial-hint-card--touch {
-    top: calc(max(134px, env(safe-area-inset-top) + 126px) + 56.25vw + 12px);
-    left: 10px;
-    right: 10px;
-    width: auto;
+    top: 70px;
+    left: max(10px, env(safe-area-inset-left));
     bottom: auto;
-  }
-
-  .hud-dialogue-banner {
-    bottom: 136px;
+    right: auto;
+    width: min(240px, 34vw);
+    padding: 7px 9px;
   }
 
   .touch-camera-zone {
-    top: max(134px, calc(env(safe-area-inset-top) + 126px));
-    width: 58%;
+    top: 46px;
+    right: 0;
+    bottom: 0;
+    width: 55%;
   }
 
-  .touch-pause-btn {
-    top: max(62px, calc(env(safe-area-inset-top) + 54px));
-    left: max(12px, env(safe-area-inset-left));
-    bottom: auto;
-    right: auto;
-    transform: none;
+  .touch-joystick-base {
+    width: 92px;
+    height: 92px;
+    left: max(14px, env(safe-area-inset-left));
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  .touch-joystick-knob {
+    width: 36px;
+    height: 36px;
+  }
+
+  .touch-actions-pad {
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    grid-template-columns: repeat(3, 46px);
+    gap: 6px;
+  }
+
+  .touch-action-btn {
+    width: 46px;
+    height: 46px;
+    font-size: 10px;
+  }
+
+  .hud-dialogue-banner {
+    bottom: 112px;
+    padding: 8px 14px;
+  }
+
+  .pause-modal {
+    padding: 14px 18px;
+    max-height: 92dvh;
+    gap: 8px;
+  }
+
+  .game-title {
+    font-size: clamp(20px, 4vw, 28px);
+  }
+
+  .char-portrait-container {
+    height: 120px;
   }
 }
