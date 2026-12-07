@@ -1522,3 +1522,71 @@
     font-size: 10px;
   }
 }
+
+/* Mobile Portrait (360px-480px): Vertical Layout with Centered 16:9 Gameplay Viewport */
+@media (max-width: 600px) and (orientation: portrait) {
+  .game-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    background: radial-gradient(circle at 50% 35%, #111c2d 0%, #070b14 75%);
+  }
+
+  .canvas-container {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    flex-shrink: 0;
+    margin-top: max(134px, calc(env(safe-area-inset-top) + 126px));
+    border-top: 1px solid rgba(0, 245, 212, 0.28);
+    border-bottom: 1px solid rgba(0, 245, 212, 0.28);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+  }
+
+  .reticle {
+    top: calc(max(134px, env(safe-area-inset-top) + 126px) + 28.125vw);
+  }
+
+  .interaction-prompt-banner {
+    top: calc(max(134px, env(safe-area-inset-top) + 126px) + 56.25vw + 10px);
+    bottom: auto;
+  }
+
+  .mission-guide-panel,
+  .mission-guide-toggle {
+    top: calc(max(134px, env(safe-area-inset-top) + 126px) + 56.25vw + 12px);
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-height: 155px;
+  }
+
+  .tutorial-hint-card--touch {
+    top: calc(max(134px, env(safe-area-inset-top) + 126px) + 56.25vw + 12px);
+    left: 10px;
+    right: 10px;
+    width: auto;
+    bottom: auto;
+  }
+
+  .hud-dialogue-banner {
+    bottom: 136px;
+  }
+
+  .touch-camera-zone {
+    top: max(134px, calc(env(safe-area-inset-top) + 126px));
+    width: 58%;
+  }
+
+  .touch-pause-btn {
+    top: max(62px, calc(env(safe-area-inset-top) + 54px));
+    left: max(12px, env(safe-area-inset-left));
+    bottom: auto;
+    right: auto;
+    transform: none;
+  }
+}

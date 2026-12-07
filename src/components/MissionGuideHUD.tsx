@@ -1,6 +1,7 @@
 import React from 'react'
 import type { ActiveObjectiveSnapshot } from '../game/missions/MissionTypes'
 import { resolveObjectiveGuidance, resolveTutorialHint, type TutorialHint } from '../game/missions/MissionGuidance'
+import { getControlLabels } from '../game/input/ControlInstructions'
 
 interface MissionGuideHUDProps {
   snapshot: ActiveObjectiveSnapshot | null
@@ -35,9 +36,10 @@ export const MissionGuideHUD: React.FC<MissionGuideHUDProps> = ({
   onSkipAllTutorials,
   isTouchDevice,
 }) => {
+  const labels = getControlLabels(Boolean(isTouchDevice))
   const activeTutorialHint = tutorialHint ? resolveTutorialHint(tutorialHint, Boolean(isTouchDevice)) : null
   const guidance = snapshot
-    ? resolveObjectiveGuidance(snapshot, snapshot.isDriving, hasActivePrompt)
+    ? resolveObjectiveGuidance(snapshot, snapshot.isDriving, hasActivePrompt, Boolean(isTouchDevice))
     : null
 
   const pct = snapshot
@@ -61,18 +63,36 @@ export const MissionGuideHUD: React.FC<MissionGuideHUDProps> = ({
               cursor: 'pointer',
             }}
           >
-            [H] Show Mission Guide
+            {labels.guideShowBtn}
           </button>
         </div>
       )}
 
       {snapshot && guidance && visible && (
-        <div className="mission-guide-panel">
+        <div className="mission-guide-panel" style={{ pointerEvents: isTouchDevice ? 'auto' : undefined }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
             <span style={{ fontSize: '10px', fontWeight: 800, letterSpacing: '0.8px', color: '#00f5d4' }}>
               MISSION: {snapshot.missionTitle.toUpperCase()}
             </span>
-            <span style={{ fontSize: '10px', color: '#94a3b8' }}>[H] Hide</span>
+            {isTouchDevice ? (
+              <button
+                type="button"
+                onClick={onToggleVisible}
+                style={{
+                  background: 'rgba(255,255,255,0.08)',
+                  border: '1px solid rgba(255,255,255,0.2)',
+                  borderRadius: '5px',
+                  color: '#cbd5e1',
+                  fontSize: '10px',
+                  padding: '2px 7px',
+                  cursor: 'pointer',
+                }}
+              >
+                {labels.guideHideBtn}
+              </button>
+            ) : (
+              <span style={{ fontSize: '10px', color: '#94a3b8' }}>{labels.guideHideBtn}</span>
+            )}
           </div>
 
           <div style={{ fontSize: '12px', fontWeight: 700, color: '#ffffff', marginBottom: '6px' }}>
@@ -156,7 +176,7 @@ export const MissionGuideHUD: React.FC<MissionGuideHUDProps> = ({
                 cursor: 'pointer',
               }}
             >
-              {isTouchDevice ? 'Skip Tips' : 'Skip Tutorial [X]'}
+              {labels.skipTutorialBtn}
             </button>
             <button
               type="button"

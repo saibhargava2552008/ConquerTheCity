@@ -10,6 +10,7 @@ import type {
   Vec3Tuple,
 } from '../game/missions/MissionTypes'
 import { ACHIEVEMENTS, LORE_CLUES } from '../game/missions/LoreAndAchievements'
+import { formatInstructionForDevice, getControlLabels } from '../game/input/ControlInstructions'
 
 interface MissionOverlayProps {
   phase: MissionPhase
@@ -39,6 +40,7 @@ interface MissionOverlayProps {
   showCompletionFeedbackPrompt?: boolean
   onGiveCompletionFeedback?: () => void
   onDismissCompletionFeedback?: () => void
+  isTouchDevice?: boolean
 }
 
 const modalBackdropStyle: React.CSSProperties = {
@@ -123,8 +125,10 @@ export const MissionOverlay: React.FC<MissionOverlayProps> = ({
   showCompletionFeedbackPrompt,
   onGiveCompletionFeedback,
   onDismissCompletionFeedback,
+  isTouchDevice,
 }) => {
   const [tab, setTab] = useState<'map' | 'campaign' | 'side' | 'intel'>('map')
+  const labels = getControlLabels(Boolean(isTouchDevice))
 
   // 1. Briefing Modal
   if (phase === 'briefing' && activeMission) {
@@ -142,7 +146,7 @@ export const MissionOverlay: React.FC<MissionOverlayProps> = ({
             </div>
           )}
           <p style={{ lineHeight: 1.55, color: '#cbd5e1', fontSize: '14px', marginBottom: '16px' }}>
-            {'briefing' in activeMission ? activeMission.briefing : activeMission.description}
+            {formatInstructionForDevice('briefing' in activeMission ? activeMission.briefing : activeMission.description, Boolean(isTouchDevice))}
           </p>
           <div style={{ background: 'rgba(255,255,255,0.04)', borderRadius: '8px', padding: '12px', marginBottom: '16px' }}>
             <div style={{ fontSize: '12px', fontWeight: 700, color: '#38bdf8', marginBottom: '6px' }}>
@@ -150,7 +154,7 @@ export const MissionOverlay: React.FC<MissionOverlayProps> = ({
             </div>
             <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13px', color: '#e2e8f0' }}>
               {activeMission.objectives.map(o => (
-                <li key={o.id} style={{ marginBottom: '4px' }}>{o.title}</li>
+                <li key={o.id} style={{ marginBottom: '4px' }}>{formatInstructionForDevice(o.title, Boolean(isTouchDevice))}</li>
               ))}
             </ul>
           </div>
@@ -367,7 +371,7 @@ export const MissionOverlay: React.FC<MissionOverlayProps> = ({
             </div>
             <h2 style={{ margin: '2px 0 0', fontSize: '20px' }}>Mission Journal & Tactical Map</h2>
           </div>
-          <button style={btnSecondary} onClick={onCloseJournal}>Close [M]</button>
+          <button style={btnSecondary} onClick={onCloseJournal}>{labels.journalCloseBtn}</button>
         </div>
 
         <div style={{ display: 'flex', gap: '8px', marginBottom: '14px', flexWrap: 'wrap' }}>

@@ -161,36 +161,67 @@ export const ControlsOverlay: React.FC<ControlsOverlayProps> = ({
         </div>
 
         {/* CONTROLS GUIDE GRID */}
-        <div className="controls-grid">
-          <div className="control-card">
-            <span className="control-key">W A S D</span>
-            <span className="control-desc">Walk & Strafe</span>
-          </div>
-          <div className="control-card">
-            <span className="control-key">Mouse Move</span>
-            <span className="control-desc">Orbit Camera</span>
-          </div>
-          <div className="control-card">
-            <span className="control-key">Shift</span>
-            <span className="control-desc">Hold to Sprint</span>
-          </div>
-          <div className="control-card">
-            <span className="control-key">Space</span>
-            <span className="control-desc">Jump & Ledge Climb</span>
-          </div>
-          <div className="control-card">
-            <span className="control-key">F</span>
-            <span className="control-desc">Hand Gesture</span>
-          </div>
-          <div className="control-card">
-            <span className="control-key">Esc</span>
-            <span className="control-desc">Release Mouse</span>
-          </div>
+        <div className="controls-grid" data-testid="controls-grid">
+          {isTouchDevice ? (
+            <>
+              <div className="control-card">
+                <span className="control-key">Left Joystick</span>
+                <span className="control-desc">Move &amp; Sprint</span>
+              </div>
+              <div className="control-card">
+                <span className="control-key">Right Drag</span>
+                <span className="control-desc">Drag Camera Area</span>
+              </div>
+              <div className="control-card">
+                <span className="control-key">Use</span>
+                <span className="control-desc">Interact &amp; Vehicles</span>
+              </div>
+              <div className="control-card">
+                <span className="control-key">Jump</span>
+                <span className="control-desc">Tap Jump &amp; Brake</span>
+              </div>
+              <div className="control-card">
+                <span className="control-key">Hit • Dodge</span>
+                <span className="control-desc">Combat &amp; Block</span>
+              </div>
+              <div className="control-card">
+                <span className="control-key">Pause</span>
+                <span className="control-desc">Tap Pause</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="control-card">
+                <span className="control-key">W A S D</span>
+                <span className="control-desc">Walk &amp; Strafe</span>
+              </div>
+              <div className="control-card">
+                <span className="control-key">Mouse Move</span>
+                <span className="control-desc">Orbit Camera</span>
+              </div>
+              <div className="control-card">
+                <span className="control-key">Shift</span>
+                <span className="control-desc">Hold to Sprint</span>
+              </div>
+              <div className="control-card">
+                <span className="control-key">Space</span>
+                <span className="control-desc">Jump &amp; Ledge Climb</span>
+              </div>
+              <div className="control-card">
+                <span className="control-key">F</span>
+                <span className="control-desc">Hand Gesture</span>
+              </div>
+              <div className="control-card">
+                <span className="control-key">Esc</span>
+                <span className="control-desc">Release Mouse</span>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="features-note">
-          <span>Shared Locomotion & Physics Parity</span> • 
-          <span>Intel iGPU Optimized</span> • 
+          <span>Shared Locomotion & Physics Parity</span> •
+          <span>Intel iGPU Optimized</span> •
           <span>Single-Model Memory Conservation</span>
         </div>
 

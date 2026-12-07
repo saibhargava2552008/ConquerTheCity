@@ -422,6 +422,7 @@ export const GameCanvas: React.FC = () => {
           engineRef.current?.inputManager.exitPointerLock()
           setShowSettingsModal(true)
         }}
+        isTouchDevice={isTouchDevice}
       />
 
       {/* Persistent Step-by-Step Mission Guide HUD & Contextual Tutorial */}
@@ -515,6 +516,7 @@ export const GameCanvas: React.FC = () => {
           onDismissCompletionFeedback={() => {
             setCompletionFeedbackMissionId(null)
           }}
+          isTouchDevice={isTouchDevice}
         />
       )}
 

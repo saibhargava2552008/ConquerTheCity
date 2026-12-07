@@ -2,6 +2,7 @@ import React from 'react'
 import type { EngineStats, PlayerStats, MissionObjective, InteractionPrompt, DialogueMessage } from '../game/core/Types'
 import type { ActiveObjectiveSnapshot, MissionDefinition, SaveDataV1 } from '../game/missions/MissionTypes'
 import type { PlayerCombatSnapshot } from '../game/combat/CombatTypes'
+import { formatInstructionForDevice, formatPromptKey, getControlLabels } from '../game/input/ControlInstructions'
 
 interface HUDProps {
   stats: EngineStats | null
@@ -18,6 +19,7 @@ interface HUDProps {
   onOpenJournal?: () => void
   onOpenFeedback?: () => void
   onOpenSettings?: () => void
+  isTouchDevice?: boolean
 }
 
 export const HUD: React.FC<HUDProps> = ({
@@ -35,7 +37,9 @@ export const HUD: React.FC<HUDProps> = ({
   onOpenJournal,
   onOpenFeedback,
   onOpenSettings,
+  isTouchDevice,
 }) => {
+  const labels = getControlLabels(Boolean(isTouchDevice))
   const fps = stats ? stats.fps : 60
   const frameTime = stats ? stats.frameTime : 16.6
   const fpsColor = fps >= 50 ? '#00f5d4' : fps >= 30 ? '#ffd166' : '#ff595e'
@@ -158,7 +162,7 @@ export const HUD: React.FC<HUDProps> = ({
         <div style={{ marginTop: '6px', width: '100%' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', fontSize: '10px', color: '#e2e8f0', marginBottom: '2px' }}>
             <span>HP {hp}/{maxHp}</span>
-            <span className="hp-controls-hint">{combatSnapshot?.isBlocking ? 'BLOCKING' : combatSnapshot?.isDodging ? 'DODGE' : 'G: Hit • B: Block • Q: Dodge'}</span>
+            <span className="hp-controls-hint">{combatSnapshot?.isBlocking ? 'BLOCKING' : combatSnapshot?.isDodging ? 'DODGE' : labels.hpControlsHint}</span>
           </div>
           <div className="stamina-track" style={{ height: '6px' }}>
             <div
@@ -191,7 +195,7 @@ export const HUD: React.FC<HUDProps> = ({
               {missionSnapshot.objective.title}
             </div>
             <div style={{ fontSize: '11px', color: '#cbd5e1', marginBottom: '6px' }}>
-              {missionSnapshot.objective.description}
+              {formatInstructionForDevice(missionSnapshot.objective.description, Boolean(isTouchDevice))}
             </div>
             <div style={{ display: 'flex', gap: '10px', fontSize: '11px', color: '#ffd166' }}>
               <span>Progress: {missionSnapshot.progressCurrent}/{missionSnapshot.progressRequired}</span>
@@ -239,7 +243,7 @@ export const HUD: React.FC<HUDProps> = ({
               cursor: 'pointer',
             }}
           >
-            [M] Journal & Map
+            {labels.journalBtn}
           </button>
           {onOpenSettings && (
             <button
@@ -307,12 +311,12 @@ export const HUD: React.FC<HUDProps> = ({
 
       {/* Floating Center Interaction Prompt */}
       {interactionPrompt?.active && (
-        <div className={`interaction-prompt-banner ${interactionPrompt.isBlocked ? 'prompt-blocked' : ''}`}>
-          <kbd className="prompt-kbd">{interactionPrompt.key}</kbd>
-          <span className="prompt-label">{interactionPrompt.prompt}</span>
+        <div className={`interaction-prompt-banner ${interactionPrompt.isBlocked ? 'prompt-blocked' : ''}`} data-testid="interaction-prompt-banner">
+          <kbd className="prompt-kbd">{formatPromptKey(interactionPrompt.key, Boolean(isTouchDevice))}</kbd>
+          <span className="prompt-label">{formatInstructionForDevice(interactionPrompt.prompt, Boolean(isTouchDevice))}</span>
           {interactionPrompt.secondaryAction && (
             <span className="prompt-secondary">
-              [{interactionPrompt.secondaryKey || 'E'}] {interactionPrompt.secondaryAction}
+              [{formatPromptKey(interactionPrompt.secondaryKey || 'E', Boolean(isTouchDevice))}] {interactionPrompt.secondaryAction}
             </span>
           )}
         </div>
