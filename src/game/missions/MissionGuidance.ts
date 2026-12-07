@@ -1,4 +1,5 @@
 import type { ActiveObjectiveSnapshot } from './MissionTypes'
+import { getControlLabels } from '../input/ControlInstructions'
 
 export interface ObjectiveGuidance {
   taskTitle: string
@@ -80,8 +81,10 @@ export function resolveTutorialHint(hint: TutorialHint, isTouchDevice: boolean):
 export function resolveObjectiveGuidance(
   snapshot: ActiveObjectiveSnapshot,
   isDriving: boolean,
-  hasActivePrompt: boolean
+  hasActivePrompt: boolean,
+  isTouchDevice = false
 ): ObjectiveGuidance {
+  const labels = getControlLabels(isTouchDevice)
   const obj = snapshot.objective
   const distText = snapshot.distanceToTarget !== null ? `${snapshot.distanceToTarget}m away` : 'Nearby'
   const nextStepHint = snapshot.nextObjectiveTitle
@@ -95,9 +98,11 @@ export function resolveObjectiveGuidance(
       steps: [
         `Engage ${snapshot.bossName} (${distText}).`,
         'Watch for the expanding red ring ground-slam in Phase 2 & 3.',
-        'Dodge with [Q] during the warning, then counter with [Click / G].',
+        isTouchDevice
+          ? 'Tap Dodge during the warning, then counter with Hit.'
+          : 'Dodge with [Q] during the warning, then counter with [Click / G].',
       ],
-      controlKey: 'Click / G • B • Q',
+      controlKey: labels.combatKey,
       controlAction: 'ATTACK / BLOCK / DODGE',
       destinationLabel: `${snapshot.bossName} (${distText})`,
       nextStepHint,
@@ -111,9 +116,9 @@ export function resolveObjectiveGuidance(
         steps: [
           'Follow the glowing teal marker.',
           `Reach the target (${distText}).`,
-          'Press [F] when the interaction prompt appears.',
+          `${labels.interact} when the interaction prompt appears.`,
         ],
-        controlKey: hasActivePrompt ? 'F' : 'W A S D',
+        controlKey: hasActivePrompt ? labels.interactKey : labels.moveKey,
         controlAction: hasActivePrompt ? 'INTERACT NOW' : 'FOLLOW MARKER',
         destinationLabel: `Interaction Target (${distText})`,
         nextStepHint,
@@ -126,9 +131,9 @@ export function resolveObjectiveGuidance(
         steps: [
           'Follow the gold crate beacons.',
           `Move close to each item (${remaining} remaining, ${distText}).`,
-          'Press [F] to collect evidence/items.',
+          `${labels.interact} to collect evidence/items.`,
         ],
-        controlKey: hasActivePrompt ? 'F' : 'W A S D',
+        controlKey: hasActivePrompt ? labels.interactKey : labels.moveKey,
         controlAction: hasActivePrompt ? 'COLLECT ITEM' : 'SEARCH AREA',
         destinationLabel: `Next Collectible (${distText})`,
         nextStepHint,
@@ -141,10 +146,12 @@ export function resolveObjectiveGuidance(
         taskTitle: obj.title,
         steps: [
           `Locate the ${remaining} remaining hostiles (${distText}).`,
-          'Strike with [Left Click] or [G] in 3-hit combos.',
-          'Hold [Right Click / B] to block or press [Q] to dodge.',
+          isTouchDevice
+            ? 'Tap Hit to strike in 3-hit combos.'
+            : 'Strike with [Left Click] or [G] in 3-hit combos.',
+          `${labels.block} to block or ${labels.dodge} to dodge.`,
         ],
-        controlKey: 'Click / G • B • Q',
+        controlKey: labels.combatKey,
         controlAction: 'COMBAT ENGAGE',
         destinationLabel: `Hostile Target (${distText})`,
         nextStepHint,
@@ -156,12 +163,14 @@ export function resolveObjectiveGuidance(
         taskTitle: obj.title,
         steps: [
           'Hold your ground or defeat the attacking wave early.',
-          'Use [Q] to dodge incoming rushes and [B] to block.',
+          isTouchDevice
+            ? 'Tap Dodge to evade incoming rushes and hold Block to guard.'
+            : 'Use [Q] to dodge incoming rushes and [B] to block.',
           snapshot.timeRemaining !== null
             ? `Survive for ${snapshot.timeRemaining}s (or defeat all enemies).`
             : 'Defeat all attackers to advance.',
         ],
-        controlKey: 'Click / G • Q',
+        controlKey: isTouchDevice ? 'Hit • Dodge' : 'Click / G • Q',
         controlAction: 'SURVIVE AMBUSH',
         destinationLabel: `Ambush Zone (${distText})`,
         nextStepHint,
@@ -177,7 +186,7 @@ export function resolveObjectiveGuidance(
           `Lead ${allyName} to the teal safe zone (${distText}).`,
           'Eliminate any attackers blocking the path.',
         ],
-        controlKey: 'W A S D • G',
+        controlKey: labels.escortKey,
         controlAction: `ESCORT ${allyName.toUpperCase()}`,
         destinationLabel: `Safe Zone (${distText})`,
         nextStepHint,
@@ -191,10 +200,10 @@ export function resolveObjectiveGuidance(
           taskTitle: obj.title,
           steps: [
             'Locate a nearby Auto-Rickshaw, Scooter, or Bicycle.',
-            'Stand next to it and press [F] to board.',
+            isTouchDevice ? 'Stand next to it and tap Use to board.' : 'Stand next to it and press [F] to board.',
             `Race to the destination (${distText}) before time expires!`,
           ],
-          controlKey: 'F',
+          controlKey: labels.interactKey,
           controlAction: 'ENTER VEHICLE',
           destinationLabel: `Checkpoint (${distText})`,
           nextStepHint,
@@ -205,9 +214,21 @@ export function resolveObjectiveGuidance(
         steps: [
           isDriving ? 'Drive fast toward the teal beacon.' : 'Sprint or drive toward the teal beacon.',
           `Reach the destination (${distText}) before the timer hits zero.`,
-          isDriving ? 'Use [Space] to handbrake on sharp turns.' : 'Press [Shift] to sprint.',
+          isDriving
+            ? isTouchDevice
+              ? 'Tap Jump to handbrake on sharp turns.'
+              : 'Use [Space] to handbrake on sharp turns.'
+            : isTouchDevice
+              ? 'Push the virtual joystick to the edge to sprint.'
+              : 'Press [Shift] to sprint.',
         ],
-        controlKey: isDriving ? 'W A S D • Space' : 'W A S D • Shift',
+        controlKey: isDriving
+          ? isTouchDevice
+            ? 'Joystick • Jump'
+            : 'W A S D • Space'
+          : isTouchDevice
+            ? 'Joystick'
+            : 'W A S D • Shift',
         controlAction: isDriving ? 'DRIVE TO TARGET' : 'SPRINT TO TARGET',
         destinationLabel: `Destination (${distText})`,
         nextStepHint,
@@ -218,10 +239,10 @@ export function resolveObjectiveGuidance(
         taskTitle: obj.title,
         steps: [
           `Approach the terminal (${distText}).`,
-          'Press [F] to open the security puzzle.',
+          `${labels.interact} to open the security puzzle.`,
           'Select the answer matching your collected clues.',
         ],
-        controlKey: hasActivePrompt ? 'F' : 'W A S D',
+        controlKey: hasActivePrompt ? labels.interactKey : labels.moveKey,
         controlAction: hasActivePrompt ? 'OPEN TERMINAL' : 'GO TO TERMINAL',
         destinationLabel: `Puzzle Terminal (${distText})`,
         nextStepHint,
@@ -235,7 +256,7 @@ export function resolveObjectiveGuidance(
           'Follow the glowing teal beacon.',
           `Head toward the marked area (${distText}).`,
         ],
-        controlKey: 'W A S D',
+        controlKey: labels.moveKey,
         controlAction: 'MOVE TO LOCATION',
         destinationLabel: `Target Zone (${distText})`,
         nextStepHint,
