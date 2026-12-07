@@ -21,6 +21,7 @@ import { AuthModal } from './AuthModal'
 import { FeedbackModal } from './FeedbackModal'
 import { WelcomeAccountScreen } from './WelcomeAccountScreen'
 import { SettingsModal } from './SettingsModal'
+import { TouchControls } from './TouchControls'
 import { TUTORIAL_HINTS, type TutorialHint } from '../game/missions/MissionGuidance'
 import { subscribeToAuthState, type AuthUserSummary } from '../services/authService'
 import { isTextEntryActive } from '../game/input/InputManager'
@@ -69,6 +70,10 @@ export const GameCanvas: React.FC = () => {
   const [showAuthModal, setShowAuthModal] = useState(false)
   const [showFeedbackModal, setShowFeedbackModal] = useState(false)
   const [showSettingsModal, setShowSettingsModal] = useState(false)
+  const [isTouchDevice, setIsTouchDevice] = useState(() => {
+    if (typeof window === 'undefined') return false
+    return Boolean(window.matchMedia?.('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && window.innerWidth <= 1024))
+  })
   const textModalOpenRef = useRef(false)
   const [completionFeedbackMissionId, setCompletionFeedbackMissionId] = useState<string | null>(null)
   const promptedFeedbackLevelsRef = useRef<Set<string>>(
@@ -303,6 +308,16 @@ export const GameCanvas: React.FC = () => {
   }, [])
 
   useEffect(() => {
+    const updateTouch = () => {
+      setIsTouchDevice(
+        Boolean(window.matchMedia?.('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && window.innerWidth <= 1024))
+      )
+    }
+    window.addEventListener('resize', updateTouch)
+    return () => window.removeEventListener('resize', updateTouch)
+  }, [])
+
+  useEffect(() => {
     const textModalOpen = showAuthModal || showFeedbackModal
     textModalOpenRef.current = textModalOpen
     engineRef.current?.inputManager.setShortcutsBlocked(textModalOpen)
@@ -407,6 +422,7 @@ export const GameCanvas: React.FC = () => {
         tutorialHint={tutorialHint}
         onDismissTutorial={() => tutorialHint && markTutorialSeen(tutorialHint.id)}
         onSkipAllTutorials={() => markTutorialSeen('ALL')}
+        isTouchDevice={isTouchDevice}
       />
 
       {/* Mission Briefings, Puzzles, Story Choices, Results & Tactical Map */}
@@ -522,8 +538,28 @@ export const GameCanvas: React.FC = () => {
             onOpenAuth={() => setShowAuthModal(true)}
             onOpenFeedback={() => setShowFeedbackModal(true)}
             onOpenSettings={() => setShowSettingsModal(true)}
+            isTouchDevice={isTouchDevice}
           />
         )}
+
+      {/* Mobile / Tablet Touch Controls */}
+      <TouchControls
+        visible={
+          isTouchDevice &&
+          isLocked &&
+          hasCompletedAccountGate &&
+          !showJournal &&
+          !puzzleOpen &&
+          !showAuthModal &&
+          !showFeedbackModal &&
+          !showSettingsModal &&
+          (missionPhase === 'idle' || missionPhase === 'active')
+        }
+        inputManager={engineRef.current?.inputManager ?? null}
+        hasInteractPrompt={Boolean(interactionPrompt?.active)}
+        onPause={() => engineRef.current?.inputManager.exitPointerLock()}
+        onInteractGesture={() => engineRef.current?.player.triggerHandInteraction()}
+      />
 
       {/* Settings & Optional Firebase Auth / Feedback Modals */}
       <SettingsModal

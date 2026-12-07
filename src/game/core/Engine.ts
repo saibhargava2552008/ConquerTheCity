@@ -108,8 +108,11 @@ export class Engine {
       precision: 'mediump',
     })
     this.renderer.setSize(width, height)
-    // Resolution scale applied to base devicePixelRatio (capped to protect integrated GPUs)
-    const basePixelRatio = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 1.5)
+    // Resolution scale applied to base devicePixelRatio (capped lower on mobile to protect performance)
+    const isMobileLike =
+      typeof window !== 'undefined' &&
+      (window.innerWidth <= 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches))
+    const basePixelRatio = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, isMobileLike ? 1.0 : 1.5)
     this.renderer.setPixelRatio(Math.max(0.5, Math.min(basePixelRatio * quality.resolutionScale, 2.0)))
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.shadowMap.enabled = quality.shadowsEnabled
@@ -345,9 +348,10 @@ export class Engine {
       if (window.ResizeObserver) {
         this.resizeObserver = new ResizeObserver(() => handleResize())
         this.resizeObserver.observe(this.container)
-      } else {
-        window.addEventListener('resize', this.boundOnResize)
       }
+      window.addEventListener('resize', this.boundOnResize)
+      window.addEventListener('orientationchange', this.boundOnResize)
+      window.visualViewport?.addEventListener('resize', this.boundOnResize)
     }
   }
 
@@ -380,7 +384,10 @@ export class Engine {
     const h = Math.max(this.container.clientHeight, 1)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
-    const baseRatio = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 1.5)
+    const isMobileLike =
+      typeof window !== 'undefined' &&
+      (window.innerWidth <= 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches))
+    const baseRatio = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, isMobileLike ? 1.0 : 1.5)
     this.renderer.setPixelRatio(Math.max(0.5, Math.min(baseRatio * scale, 2.0)))
     this.renderer.setSize(w, h)
   }
@@ -564,6 +571,8 @@ export class Engine {
 
     if (this.boundOnResize && typeof window !== 'undefined') {
       window.removeEventListener('resize', this.boundOnResize)
+      window.removeEventListener('orientationchange', this.boundOnResize)
+      window.visualViewport?.removeEventListener('resize', this.boundOnResize)
       this.boundOnResize = null
     }
 

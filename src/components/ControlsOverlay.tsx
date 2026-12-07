@@ -12,6 +12,7 @@ interface ControlsOverlayProps {
   onOpenAuth?: () => void
   onOpenFeedback?: () => void
   onOpenSettings?: () => void
+  isTouchDevice?: boolean
 }
 
 export const ControlsOverlay: React.FC<ControlsOverlayProps> = ({
@@ -24,6 +25,7 @@ export const ControlsOverlay: React.FC<ControlsOverlayProps> = ({
   onOpenAuth,
   onOpenFeedback,
   onOpenSettings,
+  isTouchDevice,
 }) => {
   if (isLocked) {
     return (
@@ -184,7 +186,7 @@ export const ControlsOverlay: React.FC<ControlsOverlayProps> = ({
 
         <div className="action-buttons">
           <button className="primary-btn pulse-glow" onClick={onRequestLock}>
-            PLAY AS {selectedCharacter.toUpperCase()} & LOCK MOUSE
+            {isTouchDevice ? `PLAY AS ${selectedCharacter.toUpperCase()}` : `PLAY AS ${selectedCharacter.toUpperCase()} & LOCK MOUSE`}
           </button>
           {onResetPosition && (
             <button className="secondary-btn" onClick={onResetPosition}>

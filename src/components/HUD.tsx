@@ -71,10 +71,10 @@ export const HUD: React.FC<HUDProps> = ({
         <div
           style={{
             position: 'fixed',
-            top: '218px',
+            top: 'min(218px, 30vh)',
             left: '50%',
             transform: 'translateX(-50%)',
-            width: 'min(420px, 84vw)',
+            width: 'min(420px, calc(100vw - 24px))',
             background: 'rgba(15, 18, 28, 0.88)',
             border: '1px solid rgba(255, 0, 84, 0.5)',
             borderRadius: '10px',
@@ -103,9 +103,10 @@ export const HUD: React.FC<HUDProps> = ({
         <div
           style={{
             position: 'fixed',
-            top: '272px',
+            top: 'min(272px, 38vh)',
             left: '50%',
             transform: 'translateX(-50%)',
+            width: 'min(360px, calc(100vw - 24px))',
             background: 'rgba(13, 25, 38, 0.94)',
             border: '1px solid #ffd166',
             borderRadius: '10px',
@@ -157,7 +158,7 @@ export const HUD: React.FC<HUDProps> = ({
         <div style={{ marginTop: '6px', width: '100%' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', fontSize: '10px', color: '#e2e8f0', marginBottom: '2px' }}>
             <span>HP {hp}/{maxHp}</span>
-            <span>{combatSnapshot?.isBlocking ? 'BLOCKING' : combatSnapshot?.isDodging ? 'DODGE' : 'G: Hit • B: Block • Q: Dodge'}</span>
+            <span className="hp-controls-hint">{combatSnapshot?.isBlocking ? 'BLOCKING' : combatSnapshot?.isDodging ? 'DODGE' : 'G: Hit • B: Block • Q: Dodge'}</span>
           </div>
           <div className="stamina-track" style={{ height: '6px' }}>
             <div
@@ -275,6 +276,25 @@ export const HUD: React.FC<HUDProps> = ({
             </button>
           )}
         </div>
+      </div>
+
+      {/* Compact Mobile Quick Actions (Map / Settings / Feedback) */}
+      <div className="hud-mobile-quick-bar">
+        {onOpenJournal && (
+          <button type="button" className="hud-mobile-quick-btn" onClick={onOpenJournal}>
+            Map
+          </button>
+        )}
+        {onOpenSettings && (
+          <button type="button" className="hud-mobile-quick-btn" onClick={onOpenSettings}>
+            Settings
+          </button>
+        )}
+        {onOpenFeedback && (
+          <button type="button" className="hud-mobile-quick-btn" onClick={onOpenFeedback}>
+            Feedback
+          </button>
+        )}
       </div>
 
       {/* Bottom Left: Coordinates and Heading */}
