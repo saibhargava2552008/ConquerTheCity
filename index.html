@@ -9,6 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0d1522" />
     <title>Conquer The City – Free 3D Open-World Action Game</title>
+    <link rel="canonical" href="https://conquer-the-city.vercel.app/" />
     <meta
       name="description"
       content="Explore Seaview Town in Conquer The City, a free 3D open-world browser action game. Play as Aarav or Ananya, drive vehicles, and complete story missions."
@@ -21,9 +22,11 @@
       content="Explore Seaview Town in Conquer The City, a free 3D open-world browser action game. Play as Aarav or Ananya, drive vehicles, and complete story missions."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://conquer-the-city.vercel.app/" />
     <meta property="og:site_name" content="Conquer The City" />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image" content="https://conquer-the-city.vercel.app/og-image.png" />
+    <meta property="og:image:alt" content="Conquer The City — Seaview Town 3D open-world action game featuring Aarav and Ananya" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
 
@@ -34,7 +37,8 @@
       name="twitter:description"
       content="Explore Seaview Town in Conquer The City, a free 3D open-world browser action game. Play as Aarav or Ananya, drive vehicles, and complete story missions."
     />
-    <meta name="twitter:image" content="/og-image.png" />
+    <meta name="twitter:image" content="https://conquer-the-city.vercel.app/og-image.png" />
+    <meta name="twitter:image:alt" content="Conquer The City — Seaview Town 3D open-world action game featuring Aarav and Ananya" />
 
     <!-- Structured Data (VideoGame) -->
     <script type="application/ld+json">
@@ -42,12 +46,19 @@
         "@context": "https://schema.org",
         "@type": "VideoGame",
         "name": "Conquer The City",
+        "url": "https://conquer-the-city.vercel.app/",
+        "image": "https://conquer-the-city.vercel.app/og-image.png",
         "description": "Explore Seaview Town in Conquer The City, a free 3D open-world browser action game. Play as Aarav or Ananya, drive vehicles, and complete story missions.",
         "genre": ["Action-Adventure", "Open World"],
         "gamePlatform": "Web Browser",
         "operatingSystem": "Any",
         "applicationCategory": "Game",
+        "playMode": "SinglePlayer",
         "inLanguage": "en",
+        "character": [
+          { "@type": "Person", "name": "Aarav" },
+          { "@type": "Person", "name": "Ananya" }
+        ],
         "offers": {
           "@type": "Offer",
           "price": "0",
@@ -58,6 +69,23 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:760px;margin:40px auto;padding:24px;font-family:system-ui,sans-serif;color:#f1f5f9;background:#0d1522;border-radius:12px;">
+        <h1>Conquer The City – Free 3D Open-World Action Game</h1>
+        <p>
+          Explore Seaview Town, a coastal Indian-inspired 3D open-world town featuring six districts:
+          Town Centre, Beach Promenade, Fishing Harbour, Market District, Residential District, and Countryside Outpost.
+          Play as Aarav or Ananya, complete 12 story missions, 6 side missions, and dynamic events, drive vehicles, and engage in melee combat.
+        </p>
+        <p>JavaScript and WebGL are required to play the 3D game in your browser.</p>
+        <nav aria-label="Game Information">
+          <a href="/about.html" style="color:#00f5d4;margin-right:16px;">About</a>
+          <a href="/privacy.html" style="color:#00f5d4;margin-right:16px;">Privacy Policy</a>
+          <a href="/terms.html" style="color:#00f5d4;margin-right:16px;">Terms</a>
+          <a href="/contact.html" style="color:#00f5d4;">Contact</a>
+        </nav>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

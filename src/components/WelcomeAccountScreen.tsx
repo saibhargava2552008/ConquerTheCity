@@ -110,6 +110,23 @@ export const WelcomeAccountScreen: React.FC<WelcomeAccountScreenProps> = ({
         <div className="features-note" style={{ marginTop: 0 }}>
           <span>Signing in is optional</span> • <span>Guest progress preserved</span> • <span>Next: Character Selection</span>
         </div>
+
+        <footer
+          aria-label="Game Information"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: '14px',
+            fontSize: '12px',
+            marginTop: '2px',
+          }}
+        >
+          <a href="/about.html" style={{ color: '#94a3b8', textDecoration: 'none' }}>About</a>
+          <a href="/privacy.html" style={{ color: '#94a3b8', textDecoration: 'none' }}>Privacy</a>
+          <a href="/terms.html" style={{ color: '#94a3b8', textDecoration: 'none' }}>Terms</a>
+          <a href="/contact.html" style={{ color: '#94a3b8', textDecoration: 'none' }}>Contact</a>
+        </footer>
       </div>
     </div>
   )
