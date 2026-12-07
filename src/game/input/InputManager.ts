@@ -1,5 +1,25 @@
 import type { InputState } from '../core/Types'
 
+export function isTouchPrimaryDevice(): boolean {
+  if (typeof window === 'undefined') return false
+  const coarsePrimary = Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+  const noHover = Boolean(window.matchMedia?.('(hover: none)').matches)
+  const uaMobile =
+    typeof navigator !== 'undefined' &&
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet/i.test(navigator.userAgent || '')
+  const fineHoverDesktop = Boolean(window.matchMedia?.('(pointer: fine) and (hover: hover)').matches)
+  const hasTouchEvent = 'ontouchstart' in window
+  return coarsePrimary || noHover || uaMobile || (hasTouchEvent && !fineHoverDesktop)
+}
+
+export function isTouchCapableDevice(): boolean {
+  if (typeof window === 'undefined') return false
+  if (isTouchPrimaryDevice()) return true
+  const hasTouchPoints = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0
+  const coarseAny = Boolean(window.matchMedia?.('(any-pointer: coarse)').matches)
+  return hasTouchPoints || coarseAny || 'ontouchstart' in window
+}
+
 export function isEditableEventTarget(target: EventTarget | null | undefined): boolean {
   if (!target || typeof target !== 'object') return false
   const el = target as {
@@ -41,6 +61,7 @@ export class InputManager {
 
   private isLocked = false
   private shortcutsBlocked = false
+  private touchInputMode = isTouchPrimaryDevice()
   private onLockStateChange?: (locked: boolean) => void
   private isInteractKeyDown = false
   private isAttackKeyDown = false
@@ -135,11 +156,22 @@ export class InputManager {
     }
   }
 
-  public requestPointerLock(): void {
-    const isCoarsePointer =
-      typeof window !== 'undefined' &&
-      (window.matchMedia?.('(pointer: coarse)').matches || typeof this.domElement.requestPointerLock !== 'function')
-    if (isCoarsePointer) {
+  public setTouchInputMode(enabled: boolean): void {
+    this.touchInputMode = enabled
+  }
+
+  public requestPointerLock(forceTouchMode = false): void {
+    if (forceTouchMode) {
+      this.touchInputMode = true
+    }
+
+    const useTouchLock =
+      forceTouchMode ||
+      this.touchInputMode ||
+      isTouchPrimaryDevice() ||
+      typeof this.domElement.requestPointerLock !== 'function'
+
+    if (useTouchLock) {
       if (!this.isLocked) {
         this.isLocked = true
         this.onLockStateChange?.(true)
@@ -147,15 +179,26 @@ export class InputManager {
       return
     }
 
+    const fallbackToTouchIfCapable = () => {
+      if (isTouchCapableDevice()) {
+        this.touchInputMode = true
+        if (!this.isLocked) {
+          this.isLocked = true
+          this.onLockStateChange?.(true)
+        }
+      }
+    }
+
     try {
       const maybePromise = this.domElement.requestPointerLock() as unknown as Promise<void> | undefined
       if (maybePromise && typeof maybePromise.catch === 'function') {
         maybePromise.catch(() => {
-          // Ignore rejected pointer lock promises in automated/non-gesture contexts
+          fallbackToTouchIfCapable()
         })
       }
     } catch (err) {
       console.warn('Pointer lock request failed:', err)
+      fallbackToTouchIfCapable()
     }
   }
 
@@ -234,6 +277,12 @@ export class InputManager {
 
   private onPointerLockError(e: Event): void {
     console.warn('Pointer lock error:', e)
+    if (this.touchInputMode || isTouchCapableDevice()) {
+      this.touchInputMode = true
+      this.isLocked = true
+      this.onLockStateChange?.(true)
+      return
+    }
     this.isLocked = false
     this.resetHeldKeys()
     this.onLockStateChange?.(false)
