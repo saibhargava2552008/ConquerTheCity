@@ -1,6 +1,6 @@
 import React from 'react'
 import type { ActiveObjectiveSnapshot } from '../game/missions/MissionTypes'
-import { resolveObjectiveGuidance, type TutorialHint } from '../game/missions/MissionGuidance'
+import { resolveObjectiveGuidance, resolveTutorialHint, type TutorialHint } from '../game/missions/MissionGuidance'
 
 interface MissionGuideHUDProps {
   snapshot: ActiveObjectiveSnapshot | null
@@ -10,23 +10,7 @@ interface MissionGuideHUDProps {
   tutorialHint: TutorialHint | null
   onDismissTutorial: () => void
   onSkipAllTutorials: () => void
-}
-
-const panelStyle: React.CSSProperties = {
-  position: 'fixed',
-  top: '144px',
-  left: '16px',
-  width: 'min(292px, 32vw)',
-  background: 'rgba(11, 18, 30, 0.84)',
-  backdropFilter: 'blur(8px)',
-  border: '1px solid rgba(0, 245, 212, 0.28)',
-  borderRadius: '10px',
-  padding: '10px 12px',
-  color: '#f1f5f9',
-  fontFamily: 'system-ui, -apple-system, sans-serif',
-  zIndex: 28,
-  pointerEvents: 'none',
-  boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+  isTouchDevice?: boolean
 }
 
 const keyBadgeStyle: React.CSSProperties = {
@@ -49,7 +33,9 @@ export const MissionGuideHUD: React.FC<MissionGuideHUDProps> = ({
   tutorialHint,
   onDismissTutorial,
   onSkipAllTutorials,
+  isTouchDevice,
 }) => {
+  const activeTutorialHint = tutorialHint ? resolveTutorialHint(tutorialHint, Boolean(isTouchDevice)) : null
   const guidance = snapshot
     ? resolveObjectiveGuidance(snapshot, snapshot.isDriving, hasActivePrompt)
     : null
@@ -61,15 +47,7 @@ export const MissionGuideHUD: React.FC<MissionGuideHUDProps> = ({
   return (
     <>
       {snapshot && guidance && !visible && (
-        <div
-          style={{
-            position: 'fixed',
-            top: '144px',
-            left: '16px',
-            zIndex: 28,
-            pointerEvents: 'auto',
-          }}
-        >
+        <div className="mission-guide-toggle">
           <button
             onClick={onToggleVisible}
             style={{
@@ -89,7 +67,7 @@ export const MissionGuideHUD: React.FC<MissionGuideHUDProps> = ({
       )}
 
       {snapshot && guidance && visible && (
-        <div className="mission-guide-panel" style={panelStyle}>
+        <div className="mission-guide-panel">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
             <span style={{ fontSize: '10px', fontWeight: 800, letterSpacing: '0.8px', color: '#00f5d4' }}>
               MISSION: {snapshot.missionTitle.toUpperCase()}
@@ -149,58 +127,49 @@ export const MissionGuideHUD: React.FC<MissionGuideHUDProps> = ({
       )}
 
       {/* Contextual First-Time Tutorial Hint */}
-      {tutorialHint && (
+      {activeTutorialHint && (
         <div
-          className="tutorial-hint-card"
-          style={{
-            position: 'fixed',
-            bottom: '62px',
-            right: '16px',
-            width: 'min(290px, 34vw)',
-            background: 'rgba(13, 25, 42, 0.92)',
-            border: '1px solid rgba(255, 183, 3, 0.5)',
-            borderRadius: '10px',
-            padding: '10px 12px',
-            color: '#f8fafc',
-            zIndex: 42,
-            pointerEvents: 'auto',
-            boxShadow: '0 10px 28px rgba(0,0,0,0.45)',
-          }}
+          className={`tutorial-hint-card ${isTouchDevice ? 'tutorial-hint-card--touch' : ''}`}
+          data-testid="tutorial-hint-card"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-            <span style={{ fontSize: '10px', fontWeight: 800, color: '#ffb703', letterSpacing: '0.8px' }}>
-              TIP: {tutorialHint.title.toUpperCase()}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+            <span style={{ fontSize: '10px', fontWeight: 800, color: '#ffb703', letterSpacing: '0.6px' }}>
+              TIP: {activeTutorialHint.title.toUpperCase()}
             </span>
-            <span style={keyBadgeStyle}>{tutorialHint.keyHint}</span>
+            <span style={{ ...keyBadgeStyle, marginRight: 0, flexShrink: 0 }}>{activeTutorialHint.keyHint}</span>
           </div>
-          <div style={{ fontSize: '11px', lineHeight: 1.45, color: '#cbd5e1', marginBottom: '8px' }}>
-            {tutorialHint.body}
+          <div style={{ fontSize: '11px', lineHeight: 1.4, color: '#e2e8f0', marginBottom: '7px' }}>
+            {activeTutorialHint.body}
           </div>
           <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
             <button
+              type="button"
+              data-testid="tutorial-skip-btn"
               onClick={onSkipAllTutorials}
               style={{
-                background: 'transparent',
+                background: 'rgba(255,255,255,0.06)',
                 border: '1px solid rgba(255,255,255,0.2)',
-                borderRadius: '5px',
-                color: '#94a3b8',
+                borderRadius: '6px',
+                color: '#cbd5e1',
                 fontSize: '10px',
-                padding: '3px 8px',
+                padding: isTouchDevice ? '5px 9px' : '3px 8px',
                 cursor: 'pointer',
               }}
             >
-              Skip Tutorial [X]
+              {isTouchDevice ? 'Skip Tips' : 'Skip Tutorial [X]'}
             </button>
             <button
+              type="button"
+              data-testid="tutorial-dismiss-btn"
               onClick={onDismissTutorial}
               style={{
                 background: '#ffb703',
                 border: 'none',
-                borderRadius: '5px',
+                borderRadius: '6px',
                 color: '#0b1320',
                 fontSize: '10px',
                 fontWeight: 700,
-                padding: '3px 10px',
+                padding: isTouchDevice ? '5px 12px' : '3px 10px',
                 cursor: 'pointer',
               }}
             >

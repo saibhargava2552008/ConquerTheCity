@@ -43,6 +43,37 @@ export const TUTORIAL_HINTS: Record<TutorialHint['id'], TutorialHint> = {
   },
 }
 
+export const TOUCH_TUTORIAL_HINTS: Record<TutorialHint['id'], TutorialHint> = {
+  movement: {
+    id: 'movement',
+    title: 'Touch Controls',
+    keyHint: 'Joystick + Drag',
+    body: 'Move with the left virtual joystick, drag on the right side to turn the camera, and tap Jump to leap.',
+  },
+  interact: {
+    id: 'interact',
+    title: 'Use & Collect',
+    keyHint: 'Use',
+    body: 'Approach characters, clues, or markers and tap Use when the prompt appears.',
+  },
+  combat: {
+    id: 'combat',
+    title: 'Combat Actions',
+    keyHint: 'Hit • Dodge • Block',
+    body: 'Tap Hit to strike, Dodge to roll away, and hold Block to reduce incoming damage.',
+  },
+  vehicle: {
+    id: 'vehicle',
+    title: 'Vehicles & Driving',
+    keyHint: 'Use + Joystick',
+    body: 'Stand beside a vehicle and tap Use to board or exit. Steer with the left joystick and tap Jump to brake.',
+  },
+}
+
+export function resolveTutorialHint(hint: TutorialHint, isTouchDevice: boolean): TutorialHint {
+  return isTouchDevice ? TOUCH_TUTORIAL_HINTS[hint.id] : hint
+}
+
 /**
  * Generates dynamic, objective-specific step-by-step guidance from the live ActiveObjectiveSnapshot.
  */

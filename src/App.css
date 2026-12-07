@@ -1,7 +1,8 @@
 .game-wrapper {
   position: relative;
-  width: 100vw;
+  width: 100%;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   background: #000;
 }
@@ -29,10 +30,11 @@
   inset: 0;
   pointer-events: none;
   z-index: 10;
-  padding: 16px;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   display: grid;
   grid-template-columns: auto 1fr auto;
   grid-template-rows: auto 1fr auto;
+  gap: 8px;
   font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
 }
 
@@ -307,7 +309,8 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-width: 360px;
+  width: min(650px, calc(100vw - 24px));
+  min-width: 0;
   max-width: 650px;
   background: rgba(13, 17, 23, 0.94);
   backdrop-filter: blur(12px);
@@ -1191,4 +1194,331 @@
 
 .bold {
   font-weight: 700;
+}
+
+/* ==========================================================================
+   RESPONSIVE HUD, MISSION GUIDE, OVERLAYS & TOUCH CONTROLS
+   ========================================================================== */
+.hud-mobile-quick-bar {
+  display: none;
+}
+
+.mission-guide-panel {
+  position: fixed;
+  top: 144px;
+  left: 16px;
+  width: min(292px, 32vw);
+  background: rgba(11, 18, 30, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(0, 245, 212, 0.28);
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: #f1f5f9;
+  font-family: system-ui, -apple-system, sans-serif;
+  z-index: 28;
+  pointer-events: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.mission-guide-toggle {
+  position: fixed;
+  top: 144px;
+  left: 16px;
+  z-index: 28;
+  pointer-events: auto;
+}
+
+.tutorial-hint-card {
+  position: fixed;
+  bottom: 62px;
+  right: 16px;
+  width: min(290px, 34vw);
+  background: rgba(13, 25, 42, 0.92);
+  border: 1px solid rgba(255, 183, 3, 0.5);
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: #f8fafc;
+  z-index: 42;
+  pointer-events: auto;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.tutorial-hint-card--touch {
+  top: max(76px, calc(env(safe-area-inset-top) + 64px));
+  left: max(10px, env(safe-area-inset-left));
+  bottom: auto;
+  right: auto;
+  width: min(255px, calc(100vw - 108px));
+  background: rgba(10, 16, 28, 0.52);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  padding: 8px 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+
+/* Touch Controls */
+.touch-controls-root {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 22;
+}
+
+.touch-camera-zone {
+  position: fixed;
+  top: 120px;
+  right: 0;
+  bottom: 0;
+  width: 55%;
+  pointer-events: auto;
+  touch-action: none;
+  z-index: 18;
+}
+
+.touch-pause-btn {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  z-index: 26;
+  background: rgba(13, 21, 34, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.touch-joystick-base {
+  position: fixed;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: rgba(13, 21, 34, 0.56);
+  border: 2px solid rgba(0, 245, 212, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+  z-index: 24;
+}
+
+.touch-joystick-knob {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #38bdf8, #00f5d4);
+  box-shadow: 0 4px 14px rgba(0, 245, 212, 0.45);
+  pointer-events: none;
+}
+
+.touch-actions-pad {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: repeat(3, 52px);
+  gap: 8px;
+  pointer-events: auto;
+  touch-action: none;
+  z-index: 24;
+}
+
+.touch-action-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(13, 21, 34, 0.78);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.touch-action-attack {
+  border-color: rgba(255, 89, 94, 0.65);
+  background: rgba(255, 89, 94, 0.24);
+}
+
+.touch-action-highlight {
+  border-color: #ffd166;
+  background: rgba(255, 183, 3, 0.32);
+  color: #ffd166;
+}
+
+/* Tablet (481px - 1024px) */
+@media (max-width: 1024px) {
+  .pause-modal {
+    padding: 22px 24px;
+    max-width: 680px;
+    max-height: 92dvh;
+  }
+
+  .game-title {
+    font-size: clamp(24px, 4.5vw, 34px);
+  }
+
+  .hud-mission {
+    max-width: 240px !important;
+  }
+
+  .mission-guide-panel {
+    width: min(260px, 38vw);
+    top: 136px;
+  }
+
+  .mission-guide-toggle {
+    top: 136px;
+  }
+}
+
+/* Mobile & Narrow Viewports (<= 768px) */
+@media (max-width: 768px) {
+  .controls-hint-bar {
+    display: none;
+  }
+
+  .pause-modal {
+    padding: 18px 14px;
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    border-radius: 12px;
+    gap: 10px;
+  }
+
+  .game-title {
+    font-size: clamp(21px, 6vw, 28px);
+    letter-spacing: 1px;
+  }
+
+  .game-subtitle {
+    font-size: 12px;
+  }
+
+  .primary-btn,
+  .secondary-btn {
+    min-height: 42px;
+  }
+
+  .hud-panel {
+    padding: 6px 10px;
+  }
+
+  .hud-status {
+    min-width: 0;
+    max-width: 190px;
+    justify-self: center;
+  }
+
+  .hp-controls-hint {
+    display: none;
+  }
+
+  .hud-mission {
+    display: none;
+  }
+
+  .hud-mobile-quick-bar {
+    grid-column: 3;
+    grid-row: 1;
+    position: relative;
+    z-index: 26;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-end;
+    pointer-events: auto;
+  }
+
+  .hud-mobile-quick-btn {
+    background: rgba(13, 17, 23, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #e2e8f0;
+    border-radius: 6px;
+    padding: 5px 9px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 30px;
+  }
+
+  .hud-coords {
+    display: none;
+  }
+
+  .mission-guide-panel {
+    top: 106px;
+    left: 8px;
+    width: min(260px, calc(100vw - 16px));
+    max-height: 36dvh;
+    overflow-y: auto;
+    padding: 8px 10px;
+  }
+
+  .mission-guide-toggle {
+    top: 106px;
+    left: 8px;
+  }
+
+  .tutorial-hint-card:not(.tutorial-hint-card--touch) {
+    bottom: 144px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+
+  .hud-dialogue-banner {
+    bottom: 146px;
+    padding: 10px 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .perf-subtext {
+    display: none;
+  }
+
+  .fps-value {
+    font-size: 18px;
+  }
+
+  .touch-joystick-base {
+    width: 96px;
+    height: 96px;
+    left: 12px;
+    bottom: 14px;
+  }
+
+  .touch-joystick-knob {
+    width: 38px;
+    height: 38px;
+  }
+
+  .touch-actions-pad {
+    right: 12px;
+    bottom: 14px;
+    grid-template-columns: repeat(3, 46px);
+    gap: 6px;
+  }
+
+  .touch-action-btn {
+    width: 46px;
+    height: 46px;
+    font-size: 10px;
+  }
 }

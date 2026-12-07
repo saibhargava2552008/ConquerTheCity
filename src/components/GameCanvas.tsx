@@ -21,9 +21,10 @@ import { AuthModal } from './AuthModal'
 import { FeedbackModal } from './FeedbackModal'
 import { WelcomeAccountScreen } from './WelcomeAccountScreen'
 import { SettingsModal } from './SettingsModal'
+import { TouchControls } from './TouchControls'
 import { TUTORIAL_HINTS, type TutorialHint } from '../game/missions/MissionGuidance'
 import { subscribeToAuthState, type AuthUserSummary } from '../services/authService'
-import { isTextEntryActive } from '../game/input/InputManager'
+import { isTextEntryActive, isTouchPrimaryDevice } from '../game/input/InputManager'
 
 const TUTORIAL_STORAGE_KEY = 'ctc_tutorial_seen_v1'
 const FEEDBACK_PROMPTED_LEVELS_KEY = 'ctc_feedback_prompted_levels_v1'
@@ -69,6 +70,7 @@ export const GameCanvas: React.FC = () => {
   const [showAuthModal, setShowAuthModal] = useState(false)
   const [showFeedbackModal, setShowFeedbackModal] = useState(false)
   const [showSettingsModal, setShowSettingsModal] = useState(false)
+  const [isTouchDevice, setIsTouchDevice] = useState(() => isTouchPrimaryDevice())
   const textModalOpenRef = useRef(false)
   const [completionFeedbackMissionId, setCompletionFeedbackMissionId] = useState<string | null>(null)
   const promptedFeedbackLevelsRef = useRef<Set<string>>(
@@ -303,6 +305,33 @@ export const GameCanvas: React.FC = () => {
   }, [])
 
   useEffect(() => {
+    const updateTouch = () => {
+      if (isTouchPrimaryDevice()) {
+        setIsTouchDevice(true)
+        engineRef.current?.inputManager.setTouchInputMode(true)
+      }
+    }
+    const handlePointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') {
+        setIsTouchDevice(true)
+        engineRef.current?.inputManager.setTouchInputMode(true)
+      }
+    }
+    const handleTouchStart = () => {
+      setIsTouchDevice(true)
+      engineRef.current?.inputManager.setTouchInputMode(true)
+    }
+    window.addEventListener('resize', updateTouch)
+    window.addEventListener('pointerdown', handlePointerDown, { passive: true })
+    window.addEventListener('touchstart', handleTouchStart, { passive: true })
+    return () => {
+      window.removeEventListener('resize', updateTouch)
+      window.removeEventListener('pointerdown', handlePointerDown)
+      window.removeEventListener('touchstart', handleTouchStart)
+    }
+  }, [])
+
+  useEffect(() => {
     const textModalOpen = showAuthModal || showFeedbackModal
     textModalOpenRef.current = textModalOpen
     engineRef.current?.inputManager.setShortcutsBlocked(textModalOpen)
@@ -344,9 +373,12 @@ export const GameCanvas: React.FC = () => {
     }
   }, [])
 
-  const handleRequestLock = useCallback(() => {
+  const handleRequestLock = useCallback((forceTouchMode = false) => {
+    if (forceTouchMode) {
+      setIsTouchDevice(true)
+    }
     if (engineRef.current) {
-      engineRef.current.inputManager.requestPointerLock()
+      engineRef.current.inputManager.requestPointerLock(forceTouchMode)
     }
   }, [])
 
@@ -407,6 +439,7 @@ export const GameCanvas: React.FC = () => {
         tutorialHint={tutorialHint}
         onDismissTutorial={() => tutorialHint && markTutorialSeen(tutorialHint.id)}
         onSkipAllTutorials={() => markTutorialSeen('ALL')}
+        isTouchDevice={isTouchDevice}
       />
 
       {/* Mission Briefings, Puzzles, Story Choices, Results & Tactical Map */}
@@ -522,8 +555,28 @@ export const GameCanvas: React.FC = () => {
             onOpenAuth={() => setShowAuthModal(true)}
             onOpenFeedback={() => setShowFeedbackModal(true)}
             onOpenSettings={() => setShowSettingsModal(true)}
+            isTouchDevice={isTouchDevice}
           />
         )}
+
+      {/* Mobile / Tablet Touch Controls */}
+      <TouchControls
+        visible={
+          isTouchDevice &&
+          isLocked &&
+          hasCompletedAccountGate &&
+          !showJournal &&
+          !puzzleOpen &&
+          !showAuthModal &&
+          !showFeedbackModal &&
+          !showSettingsModal &&
+          (missionPhase === 'idle' || missionPhase === 'active')
+        }
+        inputManager={engineRef.current?.inputManager ?? null}
+        hasInteractPrompt={Boolean(interactionPrompt?.active)}
+        onPause={() => engineRef.current?.inputManager.exitPointerLock()}
+        onInteractGesture={() => engineRef.current?.player.triggerHandInteraction()}
+      />
 
       {/* Settings & Optional Firebase Auth / Feedback Modals */}
       <SettingsModal

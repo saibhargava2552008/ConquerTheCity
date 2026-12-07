@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useRef } from 'react'
 import type { CharacterId } from '../game/entities/Player'
 import type { AuthUserSummary } from '../services/authService'
 
@@ -6,12 +6,13 @@ interface ControlsOverlayProps {
   isLocked: boolean
   selectedCharacter: CharacterId
   onSelectCharacter: (id: CharacterId) => void
-  onRequestLock: () => void
+  onRequestLock: (forceTouchMode?: boolean) => void
   onResetPosition?: () => void
   authUser?: AuthUserSummary | null
   onOpenAuth?: () => void
   onOpenFeedback?: () => void
   onOpenSettings?: () => void
+  isTouchDevice?: boolean
 }
 
 export const ControlsOverlay: React.FC<ControlsOverlayProps> = ({
@@ -24,7 +25,9 @@ export const ControlsOverlay: React.FC<ControlsOverlayProps> = ({
   onOpenAuth,
   onOpenFeedback,
   onOpenSettings,
+  isTouchDevice,
 }) => {
+  const lastTouchRef = useRef(false)
   if (isLocked) {
     return (
       <>
@@ -50,7 +53,16 @@ export const ControlsOverlay: React.FC<ControlsOverlayProps> = ({
   }
 
   return (
-    <div className="pause-overlay" onClick={onRequestLock}>
+    <div
+      className="pause-overlay"
+      onPointerDown={e => {
+        lastTouchRef.current = e.pointerType === 'touch'
+      }}
+      onTouchStart={() => {
+        lastTouchRef.current = true
+      }}
+      onClick={() => onRequestLock(lastTouchRef.current || Boolean(isTouchDevice))}
+    >
       <div className="pause-modal" onClick={e => e.stopPropagation()}>
         <div className="game-badge">M0 PLAYABLE PROTOTYPE</div>
         <h1 className="game-title">CONQUER THE CITY</h1>
@@ -183,8 +195,17 @@ export const ControlsOverlay: React.FC<ControlsOverlayProps> = ({
         </div>
 
         <div className="action-buttons">
-          <button className="primary-btn pulse-glow" onClick={onRequestLock}>
-            PLAY AS {selectedCharacter.toUpperCase()} & LOCK MOUSE
+          <button
+            className="primary-btn pulse-glow"
+            onPointerDown={e => {
+              lastTouchRef.current = e.pointerType === 'touch'
+            }}
+            onTouchStart={() => {
+              lastTouchRef.current = true
+            }}
+            onClick={() => onRequestLock(lastTouchRef.current || Boolean(isTouchDevice))}
+          >
+            {isTouchDevice ? `PLAY AS ${selectedCharacter.toUpperCase()}` : `PLAY AS ${selectedCharacter.toUpperCase()} & LOCK MOUSE`}
           </button>
           {onResetPosition && (
             <button className="secondary-btn" onClick={onResetPosition}>
