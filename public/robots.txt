@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://conquer-the-city.vercel.app/sitemap.xml
